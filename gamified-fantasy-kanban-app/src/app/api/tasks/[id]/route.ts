@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { heroes, tasks } from "@/db/schema";
-import { HERO_ID, loadState } from "@/lib/server";
-import { DIFFICULTIES, type Difficulty } from "@/lib/game";
+import { tasks } from "@/db/schema";
+import { loadState, nudgeHabit } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,48 +14,15 @@ export async function PATCH(req: Request, { params }: Params) {
   const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
   if (!task) return NextResponse.json({ error: "Quest not found." }, { status: 404 });
 
-  // Habit nudges are atomic. Positive actions earn a small reward; a slip is
-  // recorded without taking HP, XP, gold, or the habit streak away.
+  // Habit actions are processed by the game service so XP, level-ups, and history stay consistent.
   if (typeof body.delta === "number") {
-    const delta = body.delta > 0 ? 1 : -1;
-    const outcome = await db.transaction(async (tx) => {
-      const [lockedTask] = await tx.select().from(tasks).where(eq(tasks.id, id)).for("update");
-      if (!lockedTask) return null;
-      const [hero] = await tx.select().from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
-      if (!hero) return null;
-
-      if (delta > 0) {
-        const d = DIFFICULTIES[lockedTask.difficulty as Difficulty];
-        const xp = Math.round(d.xp * 0.35);
-        const gold = Math.round(d.gold * 0.3);
-        await tx.update(heroes).set({ xp: hero.xp + xp, gold: hero.gold + gold }).where(eq(heroes.id, HERO_ID));
-        await tx.update(tasks)
-          .set({ value: lockedTask.value + 0.5, streak: lockedTask.streak + 1, completions: lockedTask.completions + 1 })
-          .where(eq(tasks.id, id));
-        return { xp, gold, delta };
-      }
-
-      await tx.update(tasks).set({ value: lockedTask.value - 0.5 }).where(eq(tasks.id, id));
-      return { xp: 0, gold: 0, delta };
-    });
-    if (!outcome) return NextResponse.json({ error: "Quest or hero not found." }, { status: 404 });
+    if (task.kind !== "habit") {
+      return NextResponse.json({ error: "This quest is not a habit." }, { status: 400 });
+    }
+    const result = await nudgeHabit(id, body.delta);
+    if (!result) return NextResponse.json({ error: "Quest or hero not found." }, { status: 404 });
     const state = await loadState();
-    return NextResponse.json({
-      state,
-      fx: outcome.delta > 0
-        ? {
-            xp: outcome.xp,
-            gold: outcome.gold,
-            sprite: "attack",
-            title: "Habit kept",
-            message: `${task.title} · +${outcome.xp} XP · +${outcome.gold} gold`,
-          }
-        : {
-            sprite: "idle",
-            title: "A moment to learn",
-            message: `${task.title} recorded as a setback. Your progress and health remain intact.`,
-          },
-    });
+    return NextResponse.json({ state, fx: result.fx });
   }
 
   const patch: Record<string, unknown> = {};
