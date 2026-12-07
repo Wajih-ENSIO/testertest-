@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { GameProvider, useGame, type GameState } from "@/lib/store";
 import { HeroPanel } from "@/components/HeroPanel";
 import { SagePanel, LedgerPanel } from "@/components/SagePanel";
@@ -222,4 +222,98 @@ function BootScreen() {
 
 function PageHeading({title,subtitle}:{title:string;subtitle:string}){return <div className="mb-4 px-1"><h2 className="title-carve text-2xl sm:text-3xl">{title}</h2><p className="mt-1 max-w-2xl text-sm text-parchment-dim">{subtitle}</p></div>;}
 function MiniMetric({label,value}:{label:string;value:number}){return <div className="rounded-xl border border-white/8 bg-void/35 p-2.5"><span className="text-[10px] text-parchment-dim">{label}</span><p className="mt-1 font-pixel text-xl text-parchment">{value}</p></div>;}
-function JournalSection(){const [entry,setEntry]=useState("");const [items,setItems]=useState<{id:number;date:string;text:string}[]>([]);useEffect(()=>{try{const raw=window.localStorage.getItem("codex-journal-v1");if(raw)setItems(JSON.parse(raw));}catch{/* ignore malformed local data */}},[]);const save=()=>{const text=entry.trim();if(!text)return;const next=[{id:Date.now(),date:new Date().toLocaleDateString(),text},...items].slice(0,50);setItems(next);window.localStorage.setItem("codex-journal-v1",JSON.stringify(next));setEntry("");};return <section><PageHeading title="Journal" subtitle="A quiet place to leave a note for the person you are becoming."/><div className="grid gap-3 lg:grid-cols-2"><div className="panel p-4"><label htmlFor="codex-journal-entry" className="font-pixel text-[10px] uppercase tracking-[0.18em] text-gold/75">Daily reflection</label><textarea id="codex-journal-entry" className="field mt-3 min-h-44 w-full resize-y" rows={7} value={entry} onChange={e=>setEntry(e.target.value)} placeholder="What weighed on you? What went well? What do you want to remember?"/><div className="mt-3 flex justify-end"><button className="btn btn-gold" disabled={!entry.trim()} onClick={save}><Icon name="book" size={14}/> Preserve entry</button></div><p className="mt-2 text-[10px] text-parchment-dim">Entries are stored in this browser on this device for now.</p></div><div className="panel p-4"><p className="font-pixel text-[10px] uppercase tracking-[0.18em] text-parchment-dim">Past reflections</p><div className="mt-3 space-y-3">{items.length?items.map(item=><article key={item.id} className="border-b border-white/8 pb-3 last:border-0"><p className="font-pixel text-[10px] text-gold/75">{item.date}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">{item.text}</p></article>):<p className="text-sm text-parchment-dim">Your pages are still blank. The first entry need not be profound.</p>}</div></div></div></section>;}
+const JOURNAL_KEY = "codex-journal-v1";
+const JOURNAL_EVENT = "codex-journal-updated";
+
+function subscribeToJournal(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(JOURNAL_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(JOURNAL_EVENT, onStoreChange);
+  };
+}
+
+function getJournalSnapshot() {
+  return window.localStorage.getItem(JOURNAL_KEY);
+}
+
+function JournalSection() {
+  const [entry, setEntry] = useState("");
+  const rawItems = useSyncExternalStore(
+    subscribeToJournal,
+    getJournalSnapshot,
+    () => null,
+  );
+  const items = useMemo(() => {
+    if (!rawItems) return [] as { id: number; date: string; text: string }[];
+    try {
+      const parsed: unknown = JSON.parse(rawItems);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is { id: number; date: string; text: string } =>
+          item !== null &&
+          typeof item === "object" &&
+          typeof item.id === "number" &&
+          typeof item.date === "string" &&
+          typeof item.text === "string",
+      );
+    } catch {
+      return [];
+    }
+  }, [rawItems]);
+
+  const save = () => {
+    const text = entry.trim();
+    if (!text) return;
+    const next = [
+      { id: Date.now(), date: new Date().toLocaleDateString(), text },
+      ...items,
+    ].slice(0, 50);
+    try {
+      window.localStorage.setItem(JOURNAL_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(JOURNAL_EVENT));
+      setEntry("");
+    } catch {
+      // Storage can be unavailable in private browsing or when the quota is full.
+    }
+  };
+
+  return (
+    <section>
+      <PageHeading title="Journal" subtitle="A quiet place to leave a note for the person you are becoming." />
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div className="panel p-4">
+          <label htmlFor="codex-journal-entry" className="font-pixel text-[10px] uppercase tracking-[0.18em] text-gold/75">Daily reflection</label>
+          <textarea
+            id="codex-journal-entry"
+            className="field mt-3 min-h-44 w-full resize-y"
+            rows={7}
+            value={entry}
+            onChange={(event) => setEntry(event.target.value)}
+            placeholder="What weighed on you? What went well? What do you want to remember?"
+          />
+          <div className="mt-3 flex justify-end">
+            <button className="btn btn-gold" disabled={!entry.trim()} onClick={save}>
+              <Icon name="book" size={14} /> Preserve entry
+            </button>
+          </div>
+          <p className="mt-2 text-[10px] text-parchment-dim">Entries are stored in this browser on this device for now.</p>
+        </div>
+        <div className="panel p-4">
+          <p className="font-pixel text-[10px] uppercase tracking-[0.18em] text-parchment-dim">Past reflections</p>
+          <div className="mt-3 space-y-3">
+            {items.length ? items.map((item) => (
+              <article key={item.id} className="border-b border-white/8 pb-3 last:border-0">
+                <p className="font-pixel text-[10px] text-gold/75">{item.date}</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">{item.text}</p>
+              </article>
+            )) : (
+              <p className="text-sm text-parchment-dim">Your pages are still blank. The first entry need not be profound.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
