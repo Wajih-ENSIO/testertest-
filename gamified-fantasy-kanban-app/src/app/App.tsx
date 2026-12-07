@@ -144,7 +144,7 @@ function Shell() {
         </header>
 
         {/* ---------------- Layout ---------------- */}
-        <main className="grid flex-1 gap-2.5 lg:grid-cols-[290px_minmax(0,1fr)_320px] lg:gap-3.5">
+        <main className="grid flex-1 gap-2.5 lg:grid-cols-[250px_minmax(0,1fr)_300px] xl:grid-cols-[280px_minmax(0,1fr)_350px] lg:gap-3.5">
           {/* left: hero */}
           <div className={`${tab === "hero" ? "block" : "hidden"} lg:block`}>
             <div className="flex flex-col gap-2.5 lg:sticky lg:top-3.5">
