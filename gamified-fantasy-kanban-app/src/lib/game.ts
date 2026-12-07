@@ -19,8 +19,8 @@ export const DIFFICULTIES: Record<
 
 export const TASK_KINDS: Record<TaskKind, { label: string; icon: string; hint: string }> = {
   quest: { label: "Quest", icon: "⚔", hint: "One-off mission. Slay it once." },
-  daily: { label: "Daily Rite", icon: "☾", hint: "Repeats. Miss it and you lose HP." },
-  habit: { label: "Habit", icon: "◈", hint: "Track + and − to build the streak." },
+  daily: { label: "Daily Rite", icon: "☾", hint: "Repeats. Return to it when you can; missed days carry no penalty." },
+  habit: { label: "Habit", icon: "◈", hint: "Track progress and setbacks without losing the progress you have made." },
 };
 
 /** XP required to travel from `level` to `level + 1`. */
