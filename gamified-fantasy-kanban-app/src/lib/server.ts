@@ -104,6 +104,7 @@ export async function ensureRealm(): Promise<void> {
     const [existingHero] = await tx.select({ id: heroes.id }).from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
     if (existingHero) {
       await tx.update(npcState).set({ name: "Sylphine" }).where(eq(npcState.id, NPC_ID));
+      await tx.update(heroes).set({ name: "Alaric" }).where(eq(heroes.id, HERO_ID));
       return;
     }
 
@@ -111,7 +112,7 @@ export async function ensureRealm(): Promise<void> {
     await tx.insert(columns).values(SEED_COLUMNS.map((column, i) => ({ ...column, position: i })));
     await tx.insert(heroes).values({
       id: HERO_ID,
-      name: "Aelar",
+      name: "Alaric",
       epithet: epithetForLevel(1),
       level: 1,
       xp: 24,
