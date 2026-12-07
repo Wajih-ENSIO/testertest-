@@ -99,63 +99,61 @@ const SEED_TASKS: {
 ];
 
 export async function ensureRealm(): Promise<void> {
-  const [existingHero] = await db.select({ id: heroes.id }).from(heroes).where(eq(heroes.id, HERO_ID));
-  if (existingHero) return;
+  await db.transaction(async (tx) => {
+    const [existingHero] = await tx.select({ id: heroes.id }).from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
+    if (existingHero) return;
 
-  const today = dayKey();
-  await db.insert(columns).values(
-    SEED_COLUMNS.map((c, i) => ({ ...c, position: i })),
-  );
-  await db.insert(heroes).values({
-    id: HERO_ID,
-    name: "Aelar",
-    epithet: epithetForLevel(1),
-    level: 1,
-    xp: 24,
-    hp: 50,
-    maxHp: 50,
-    mp: 20,
-    maxMp: 20,
-    gold: 42,
-    streak: 1,
-    bestStreak: 1,
-    questsSlain: 1,
-    lastActiveDay: today,
-    buffs: [],
-  });
-  await db.insert(npcState).values({
-    id: NPC_ID,
-    name: "Sylphine",
-    mood: "cheerful",
-    line: "The embers guttered when you arrived — a good omen, or a rude one.",
-    lastSpokenAt: new Date(),
-  });
-  await db.insert(inventory).values([
-    { id: uid(), itemId: "waterskin", qty: 2 },
-    { id: uid(), itemId: "potion-health", qty: 1 },
-    { id: uid(), itemId: "bedroll", qty: 1 },
-  ]);
-  await db.insert(tasks).values(
-    SEED_TASKS.map((t, i) => ({
+    const today = dayKey();
+    await tx.insert(columns).values(SEED_COLUMNS.map((column, i) => ({ ...column, position: i })));
+    await tx.insert(heroes).values({
+      id: HERO_ID,
+      name: "Aelar",
+      epithet: epithetForLevel(1),
+      level: 1,
+      xp: 24,
+      hp: 50,
+      maxHp: 50,
+      mp: 20,
+      maxMp: 20,
+      gold: 42,
+      streak: 1,
+      bestStreak: 1,
+      questsSlain: 1,
+      lastActiveDay: today,
+      buffs: [],
+    });
+    await tx.insert(npcState).values({
+      id: NPC_ID,
+      name: "Sylphine",
+      mood: "cheerful",
+      line: "The embers guttered when you arrived — a good omen, or a rude one.",
+      lastSpokenAt: new Date(),
+    });
+    await tx.insert(inventory).values([
+      { id: uid(), itemId: "waterskin", qty: 2 },
+      { id: uid(), itemId: "potion-health", qty: 1 },
+      { id: uid(), itemId: "bedroll", qty: 1 },
+    ]);
+    await tx.insert(tasks).values(SEED_TASKS.map((task, i) => ({
       id: uid(),
-      columnId: t.columnId,
-      title: t.title,
-      notes: t.notes,
-      difficulty: t.difficulty,
-      kind: t.kind,
-      tags: t.tags,
-      due: t.due ?? null,
+      columnId: task.columnId,
+      title: task.title,
+      notes: task.notes,
+      difficulty: task.difficulty,
+      kind: task.kind,
+      tags: task.tags,
+      due: task.due ?? null,
       position: i,
       value: 0,
-      streak: t.columnId === "col-slain" ? 1 : 0,
-      completions: t.columnId === "col-slain" ? 1 : 0,
-      completedAt: t.columnId === "col-slain" ? new Date() : null,
-    })),
-  );
-  await db.insert(chronicle).values([
-    { id: uid(), kind: "note", message: "The chronicle was opened.", detail: "A new hero takes the Ember oath.", createdAt: new Date() },
-    { id: uid(), kind: "complete", message: "Sharpen the Blade", detail: "Easy quest vanquished", xp: 14, gold: 5, createdAt: new Date(Date.now() - 3600_000) },
-  ]);
+      streak: task.columnId === "col-slain" ? 1 : 0,
+      completions: task.columnId === "col-slain" ? 1 : 0,
+      completedAt: task.columnId === "col-slain" ? new Date() : null,
+    })));
+    await tx.insert(chronicle).values([
+      { id: uid(), kind: "note", message: "The chronicle was opened.", detail: "A new hero takes the Ember oath.", createdAt: new Date() },
+      { id: uid(), kind: "complete", message: "Sharpen the Blade", detail: "Easy quest vanquished", xp: 14, gold: 5, createdAt: new Date(Date.now() - 3600_000) },
+    ]);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -163,8 +161,8 @@ export async function ensureRealm(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function loadState(): Promise<GameState> {
-  await ensureRealm();
   const [hero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+  if (!hero) throw new Error("Realm is not initialized. Call POST /api/bootstrap first.");
   const cols = await db.select().from(columns).orderBy(asc(columns.position));
   const ts = await db.select().from(tasks).orderBy(asc(tasks.position), asc(tasks.createdAt));
   const inv = await db.select().from(inventory);
