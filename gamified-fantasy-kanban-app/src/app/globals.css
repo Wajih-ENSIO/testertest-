@@ -305,7 +305,10 @@ select:focus-visible {
     box-shadow 0.2s ease,
     border-color 0.2s ease;
   animation: card-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-  overflow: hidden;
+  overflow: visible;
+}
+.card:hover {
+  z-index: 24;
 }
 .card::before {
   content: "";
@@ -574,6 +577,9 @@ select:focus-visible {
  * ------------------------------------------------------------------ */
 .bubble {
   position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   padding: 8px 11px;
   background: linear-gradient(180deg, #f7edd7, #e3d3b0);
@@ -1383,9 +1389,13 @@ select:focus-visible {
   transition: opacity 0.18s ease, transform 0.18s ease;
   z-index: 70;
 }
-.tooltip:hover::after {
+.tooltip:hover::after,
+.tooltip:focus-visible::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+@media (hover: none) {
+  .tooltip::after { display: none; }
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
