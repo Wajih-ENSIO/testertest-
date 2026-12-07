@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Gamefy — The Hero's Chronicle",
+  title: "Codex — The Hero's Chronicle",
   description:
-    "A fantasy kanban for real life: drag quests through the fray, level your hero, trade with the Ember Sage.",
-  applicationName: "Gamefy",
+    "Your life. Your character. Your campaign. A dark-fantasy companion for quests, habits, reflection, and personal progression.",
+  applicationName: "Codex",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Gamefy",
+    title: "Codex",
   },
   icons: {
     icon: [
