@@ -284,72 +284,83 @@ export function HeroSprite({
 }
 
 /* ------------------------------------------------------------------ *
- * Sylphine — the Ember Sage (floating hooded spirit with a staff)
+ * Sylphine — the Ember Sage (female sage with silver braids and a rune staff)
  * ------------------------------------------------------------------ */
 const NPC_COLORS: Record<string, string> = {
-  H: "#5d48a8", // hood light
-  h: "#3b2c74", // hood shadow
-  D: "#190f2c", // face void
-  R: "#4b3a82", // robe
-  r: "#35286099", // robe shadow
-  G: "#f2c14e", // gold
-  B: "#f3f0ff", // beard
-  b: "#cdc7ea", // beard shadow
-  L: "#6b4a32", // staff wood
-  O: "#6ff2e0", // orb
-  o: "#bff9ef", // orb core
+  H: "#b9a7ee", // silver-lilac hair
+  h: "#7662b1", // hair shadow
+  F: "#f2c9ad", // skin
+  f: "#d99e83", // skin shadow
+  E: "#35264f", // eyes
+  R: "#59418d", // robe
+  r: "#39275f", // robe shadow
+  V: "#a98ce8", // robe highlights
+  G: "#f2c14e", // antique gold
+  g: "#b8862b", // gold shadow
+  L: "#76502f", // staff wood
+  O: "#6ff2e0", // magic orb
+  o: "#d5fff7", // orb core
 };
 
-const NPC_HOOD = [
+const NPC_HAIR_BACK = [
   "....HHHH....",
+  "...HHHHHH...",
   "..HHHHHHHH..",
   ".HHHHHHHHHH.",
-  "HHHHHHHHHHHH",
-  "HHHhhhhhhHHH",
-  "HHhDDDDDDhHH",
-  "HHhDDDDDDhHH",
-  "HHhDDDDDDhHH",
-  ".HHhhhhhhHH.",
+  ".HHHHHHHHHH.",
   "..HHHHHHHH..",
-  "...HHGGHH...",
+  "..HHHHHHHH..",
+  "...HHHHHH...",
+  "...HHHHHH...",
+  "...HHHHHH...",
+  "..HH..HH..HH",
+  "..HH..HH..HH",
+  ".HH...HH...H",
+  ".HH...HH...H",
+  ".H....H....H",
+];
+
+const NPC_FACE = [
+  "...FFFF...",
+  "..FFFFFF..",
+  ".FFFFFFFF.",
+  ".FFFEFEFF.",
+  ".FFFFFFFF.",
+  "..FfFFfF..",
+  "...FFFF...",
+];
+
+const NPC_CIRCLET = [
+  "....GG....",
+  "...G..G...",
+  "..G....G..",
 ];
 
 const NPC_ROBE = [
-  "..RRRRRRRRRR..",
-  ".RRRRRRRRRRRR.",
-  ".RRGGGGGGGGRR.",
-  "RRRRRRRRRRRRRR",
-  "RRRrrRRRRrrRRR",
-  "RRRrrRRRRrrRRR",
-  ".RRrrRRRRrrRR.",
-  ".RRRRRRRRRRRR.",
-  ".RRrRRRRRRrRR.",
-  ".RRrRRRRRRrRR.",
-  "..RRRRRRRRRR..",
-  "..RRrRRRRrRR..",
-  "...RRRRRRRR...",
-  "....RRRRRR....",
-  ".....RRRR.....",
-  "......RR......",
-];
-
-const NPC_BEARD = [
-  "..BBBB..",
-  ".BBBBBB.",
-  "BBBBBBBB",
-  "BBBBBBBB",
-  ".BbbbbB.",
-  ".BBBBBB.",
-  "..BBBB..",
-  "..BBBB..",
-  "...BB...",
-  "...BB...",
-  "....B...",
+  "....RRRR....",
+  "...RRRRRR...",
+  "..RRVVVVRR..",
+  ".RRRGGGGRRR.",
+  "RRRRRRRRRRRR",
+  "RRRrrRRRRrrR",
+  "RRRrrRRRRrrR",
+  ".RRrrRRRRrr.",
+  ".RRRRRRRRRR.",
+  ".RRVRRRRVRR.",
+  "..RRRRRRRR..",
+  "..RRVRRRVR..",
+  "...RRRRRR...",
+  "...RRRRRR...",
+  "..RR....RR..",
+  ".RR......RR.",
 ];
 
 const NPC_STAFF = [
   "..L..",
   "..L..",
+  "..G..",
+  ".GOG.",
+  "..O..",
   "..L..",
   "..L..",
   "..L..",
@@ -363,9 +374,6 @@ const NPC_STAFF = [
   "..L..",
   "..L..",
   "..L..",
-  "..L..",
-  "..L..",
-  "..l..",
 ];
 
 export function NpcSprite({
@@ -386,7 +394,7 @@ export function NpcSprite({
       height={Math.round((size * 28) / 20)}
       shapeRendering="crispEdges"
       role="img"
-      aria-label="Sylphine, the Ember Sage"
+      aria-label="Sylphine, the female Ember Sage"
       style={{ overflow: "visible" }}
     >
       <defs>
@@ -397,35 +405,30 @@ export function NpcSprite({
         </radialGradient>
       </defs>
       <g className="p-float">
-        {/* staff */}
         <g className="p-staff">
           <Pixels art={NPC_STAFF} colors={NPC_COLORS} dx={15} dy={7} />
           <g className="fx-orb">
             <circle cx={17} cy={5.5} r={5.5} fill="url(#sageOrb)" />
-            <rect x={16} y={4} width={3} height={3} fill="#bff9ef" />
+            <rect x={16} y={4} width={3} height={3} fill="#d5fff7" />
             <rect x={15} y={5} width={5} height={1} fill="#6ff2e0" />
             <rect x={17} y={2} width={1} height={7} fill="#6ff2e0" />
           </g>
         </g>
-
-        {/* robe */}
-        <Pixels art={NPC_ROBE} colors={NPC_COLORS} dx={3} dy={10} />
-
-        {/* beard */}
-        <g className="p-beard">
-          <Pixels art={NPC_BEARD} colors={NPC_COLORS} dx={6} dy={9} />
+        <Pixels art={NPC_ROBE} colors={NPC_COLORS} dx={3} dy={11} />
+        <g className="p-hair">
+          <Pixels art={NPC_HAIR_BACK} colors={NPC_COLORS} dx={4} dy={1} />
         </g>
-
-        {/* hood */}
         <g className="p-hood">
-          <Pixels art={NPC_HOOD} colors={NPC_COLORS} dx={4} dy={1} />
+          <Pixels art={NPC_FACE} colors={NPC_COLORS} dx={5} dy={5} />
+          <Pixels art={NPC_CIRCLET} colors={NPC_COLORS} dx={5} dy={3} />
           <g className="p-eye">
-            <rect x={7} y={7} width={2} height={1} fill="#ffd98a" />
+            <rect x={7} y={9} width={1} height={1} fill="#6ff2e0" />
           </g>
           <g className="p-eye">
-            <rect x={11} y={7} width={2} height={1} fill="#ffd98a" />
+            <rect x={11} y={9} width={1} height={1} fill="#6ff2e0" />
           </g>
         </g>
+        <path d="M5 11 L4 20 M14 11 L15 20" stroke="#7662b1" strokeWidth="1.2" shapeRendering="crispEdges" />
       </g>
     </svg>
   );
