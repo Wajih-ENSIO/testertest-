@@ -96,8 +96,12 @@ export function SagePanel() {
             </span>
           </div>
           <p className="font-pixel text-[9.5px] uppercase tracking-[0.14em] text-aether/75">The Ember Sage · Lv ∞</p>
-          <div className="bubble mt-2 min-h-[54px] !bg-[linear-gradient(180deg,#f7edd7,#e3d3b0)] text-[12px]">
-            {typed}
+          <div
+            className="bubble mt-2 min-h-[68px] !bg-[linear-gradient(180deg,#fff5df,#e8d8b8)] text-[13px] leading-relaxed shadow-[0_8px_20px_rgba(0,0,0,0.28)] sm:text-[13.5px] xl:text-[14px]"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <span className="block whitespace-normal break-words">{typed || <span className="opacity-60">Sylphine is gathering her thoughts…</span>}</span>
             <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-[1px] bg-[#33260f] opacity-70" style={{ animation: "twinkle 1s steps(2) infinite" }} />
           </div>
         </div>
