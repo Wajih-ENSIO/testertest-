@@ -417,6 +417,84 @@ export async function moveTask(
   });
 }
 
+/**
+ * Record a repeatable habit action without punishing a setback.
+ * Positive actions use the normal XP progression curve and are logged atomically.
+ */
+export async function nudgeHabit(taskId: string, delta: number): Promise<{ fx: Fx } | null> {
+  return db.transaction(async (tx) => {
+    const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId)).for("update");
+    if (!task || task.kind !== "habit") return null;
+    const [hero] = await tx.select().from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
+    if (!hero) return null;
+
+    if (delta > 0) {
+      const difficulty = DIFFICULTIES[task.difficulty as Difficulty];
+      const xp = Math.max(1, Math.round(difficulty.xp * 0.35));
+      const gold = Math.max(1, Math.round(difficulty.gold * 0.3));
+      const progression = grantXp(hero, xp);
+      await tx.update(heroes)
+        .set(clampHero(hero, { ...progression.patch, gold: hero.gold + gold }))
+        .where(eq(heroes.id, HERO_ID));
+      await tx.update(tasks)
+        .set({
+          value: task.value + 0.5,
+          streak: task.streak + 1,
+          completions: task.completions + 1,
+        })
+        .where(eq(tasks.id, taskId));
+      await tx.insert(chronicle).values({
+        id: uid(),
+        kind: "habit",
+        message: task.title,
+        detail: "Habit action recorded",
+        xp,
+        gold,
+        createdAt: new Date(),
+      });
+      if (progression.fx.levelUps) {
+        await tx.insert(chronicle).values({
+          id: uid(),
+          kind: "level",
+          message: `Level ${progression.patch.level} attained`,
+          detail: epithetForLevel(progression.patch.level ?? hero.level),
+          xp: 0,
+          gold: 0,
+          createdAt: new Date(),
+        });
+      }
+      return {
+        fx: {
+          ...progression.fx,
+          xp,
+          gold,
+          sprite: progression.fx.levelUps ? "levelup" : "attack",
+          title: progression.fx.levelUps ? "A new level!" : "Habit kept",
+          message: `${task.title} · +${xp} XP · +${gold} gold`,
+        },
+      };
+    }
+
+    await tx.update(tasks).set({ value: task.value - 0.5 }).where(eq(tasks.id, taskId));
+    await tx.insert(chronicle).values({
+      id: uid(),
+      kind: "note",
+      message: "A setback was recorded",
+      detail: task.title,
+      xp: 0,
+      gold: 0,
+      createdAt: new Date(),
+    });
+    return {
+      fx: {
+        sprite: "idle",
+        title: "A moment to learn",
+        message: `${task.title} recorded. Your progress and health remain intact.`,
+      },
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Camp interactions
 // ---------------------------------------------------------------------------
