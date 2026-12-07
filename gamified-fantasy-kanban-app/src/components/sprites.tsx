@@ -170,7 +170,7 @@ export function HeroSprite({
       height={Math.round((size * 32) / 24)}
       shapeRendering="crispEdges"
       role="img"
-      aria-label="Aelar, white-haired adventurer in steel plate"
+      aria-label="Alaric, white-haired adventurer in steel plate"
       style={{ overflow: "visible" }}
     >
       <defs>
