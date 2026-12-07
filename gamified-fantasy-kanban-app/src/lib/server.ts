@@ -100,6 +100,7 @@ const SEED_TASKS: {
 
 export async function ensureRealm(): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('codex-realm-seed'))`);
     const [existingHero] = await tx.select({ id: heroes.id }).from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
     if (existingHero) return;
 
