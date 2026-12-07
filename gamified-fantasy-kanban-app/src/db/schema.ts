@@ -12,7 +12,7 @@ import {
 /** The single player hero of this realm. */
 export const heroes = pgTable("heroes", {
   id: text("id").primaryKey(),
-  name: text("name").notNull().default("Aelar"),
+  name: text("name").notNull().default("Alaric"),
   epithet: text("epithet").notNull().default("Squire of the Ember"),
   level: integer("level").notNull().default(1),
   xp: integer("xp").notNull().default(0),
