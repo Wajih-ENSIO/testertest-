@@ -19,7 +19,7 @@ const MOODS: Record<string, { label: string; color: string }> = {
 
 export function SagePanel() {
   const { state, npcSay, npcTalking, talk, busy } = useGame();
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState<{ id: number; text: string } | null>(null);
   const [ambient, setAmbient] = useState<{ id: number; text: string } | null>(null);
   const lastReal = useRef(0);
   const npc = state?.npc;
@@ -30,7 +30,6 @@ export function SagePanel() {
   useEffect(() => {
     if (!npcSay) return;
     lastReal.current = Date.now();
-    setAmbient(null);
   }, [npcSay?.id, npcSay]);
 
   // She sometimes mutters when left alone with you.
@@ -53,16 +52,16 @@ export function SagePanel() {
     return () => clearInterval(t);
   }, [hero?.hp, hero?.gold, hero?.maxHp]);
 
-  const source = npcSay?.text ?? ambient?.text ?? npc?.line ?? "";
+  const liveAmbient = ambient && ambient.id > lastReal.current ? ambient.text : null;
+  const source = npcSay?.text ?? liveAmbient ?? npc?.line ?? "";
   const sourceId = npcSay?.id ?? ambient?.id ?? 0;
 
   useEffect(() => {
     if (!source) return;
     let i = 0;
-    setTyped("");
     const t = setInterval(() => {
       i += 1;
-      setTyped(source.slice(0, i));
+      setTyped({ id: sourceId, text: source.slice(0, i) });
       if (i >= source.length) clearInterval(t);
     }, 15);
     return () => clearInterval(t);
@@ -101,7 +100,7 @@ export function SagePanel() {
             aria-live="polite"
             aria-atomic="true"
           >
-            <span className="block whitespace-normal break-words">{typed || <span className="opacity-60">Sylphine is gathering her thoughts…</span>}</span>
+            <span className="block whitespace-normal break-words">{(typed?.id === sourceId ? typed.text : "") || <span className="opacity-60">Sylphine is gathering her thoughts…</span>}</span>
             <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-[1px] bg-[#33260f] opacity-70" style={{ animation: "twinkle 1s steps(2) infinite" }} />
           </div>
         </div>
