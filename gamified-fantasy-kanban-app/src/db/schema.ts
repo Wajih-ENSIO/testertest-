@@ -86,7 +86,7 @@ export const chronicle = pgTable("chronicle", {
 /** Persistent state for the resident NPC. */
 export const npcState = pgTable("npc_state", {
   id: text("id").primaryKey(),
-  name: text("name").notNull().default("Alaric"),
+  name: text("name").notNull().default("Sylphine"),
   mood: text("mood").notNull().default("cheerful"),
   line: text("line").notNull().default("Well met, hero."),
   chats: integer("chats").notNull().default(0),
