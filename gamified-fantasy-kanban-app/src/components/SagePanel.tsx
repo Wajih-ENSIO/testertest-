@@ -33,7 +33,7 @@ export function SagePanel() {
     setAmbient(null);
   }, [npcSay?.id, npcSay]);
 
-  // She sometimes mutters when left alone when left alone with you.
+  // She sometimes mutters when left alone with you.
   useEffect(() => {
     const t = setInterval(() => {
       if (document.hidden) return;
