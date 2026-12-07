@@ -52,8 +52,7 @@ export function SagePanel() {
     return () => clearInterval(t);
   }, [hero?.hp, hero?.gold, hero?.maxHp]);
 
-  const liveAmbient = ambient && ambient.id > lastReal.current ? ambient.text : null;
-  const source = npcSay?.text ?? liveAmbient ?? npc?.line ?? "";
+  const source = npcSay?.text ?? ambient?.text ?? npc?.line ?? "";
   const sourceId = npcSay?.id ?? ambient?.id ?? 0;
 
   useEffect(() => {
