@@ -103,7 +103,7 @@ export async function ensureRealm(): Promise<void> {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('codex-realm-seed'))`);
     const [existingHero] = await tx.select({ id: heroes.id }).from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
     if (existingHero) {
-      await tx.update(npcState).set({ name: "Alaric" }).where(eq(npcState.id, NPC_ID));
+      await tx.update(npcState).set({ name: "Sylphine" }).where(eq(npcState.id, NPC_ID));
       return;
     }
 
@@ -128,7 +128,7 @@ export async function ensureRealm(): Promise<void> {
     });
     await tx.insert(npcState).values({
       id: NPC_ID,
-      name: "Alaric",
+      name: "Sylphine",
       mood: "cheerful",
       line: "The embers guttered when you arrived — a good omen, or a rude one.",
       lastSpokenAt: new Date(),
@@ -745,7 +745,7 @@ export async function npcTalk(intent: "chat" | "greet" | "tip" | "gift" | "bount
         .update(npcState)
         .set({ lastGiftDay: dayKey(), giftsGiven: npc.giftsGiven + 1, chats: npc.chats + 1, mood: "cheerful", line: `Take this ${gift.name}. Go on. Before I regret it.`, lastSpokenAt: new Date() })
         .where(eq(npcState.id, NPC_ID));
-      await log({ kind: "npc", message: `Alaric gave you a ${gift.name}`, detail: "A gift from the Ember Sage" });
+      await log({ kind: "npc", message: `Sylphine gave you a ${gift.name}`, detail: "A gift from the Ember Sage" });
       return { fx: { sprite: "cheer", title: "A gift!", message: `${gift.icon} ${gift.name} added to your satchel`, loot: [{ id: gift.id, name: gift.name, icon: gift.icon }] }, npcLine: `Take this ${gift.name}. Go on — before I regret it.` };
     }
   } else if (intent === "bounty") {
@@ -754,7 +754,7 @@ export async function npcTalk(intent: "chat" | "greet" | "tip" | "gift" | "bount
       mood = "worried";
     } else {
       const bounties = [
-        { title: "Bounty: Silence the Crowing Beast", notes: "Alaric's familiar will not stop screaming at dawn. Solve it. (10 focused minutes, no phone.)", difficulty: "medium" as Difficulty },
+        { title: "Bounty: Silence the Crowing Beast", notes: "Sylphine's familiar will not stop screaming at dawn. Solve it. (10 focused minutes, no phone.)", difficulty: "medium" as Difficulty },
         { title: "Bounty: Retrieve the Lost Ledger", notes: "Find the missing numbers and write them down. (Tidy one account.)", difficulty: "hard" as Difficulty },
         { title: "Bounty: Sweep the Sage's Steps", notes: "The stairs are filthy with leaves and excuses. (Clean one room.)", difficulty: "easy" as Difficulty },
         { title: "Bounty: Deliver the Sealed Letter", notes: "Say the thing you have been not saying. (Send that message.)", difficulty: "hard" as Difficulty },
@@ -775,7 +775,7 @@ export async function npcTalk(intent: "chat" | "greet" | "tip" | "gift" | "bount
       line = "A bounty for you. Gold on completion, my gratitude optional.";
       mood = "proud";
       await db.update(npcState).set({ mood, line, lastSpokenAt: new Date(), chats: npc.chats + 1 }).where(eq(npcState.id, NPC_ID));
-      await log({ kind: "npc", message: "Alaric posted a bounty", detail: b.title });
+      await log({ kind: "npc", message: "Sylphine posted a bounty", detail: b.title });
       return { fx: { sprite: "walk", title: "New bounty!", message: b.title }, npcLine: line };
     }
   } else if (intent === "greet") {
