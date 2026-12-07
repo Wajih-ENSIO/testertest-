@@ -535,7 +535,7 @@ export function TaskCard({
       </div>
 
       {!overlay && (
-        <div className="mt-2 flex items-center gap-1 pl-7 opacity-90 lg:opacity-0 lg:transition-opacity lg:duration-200 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
+        <div className="mt-2 flex items-center gap-1 pl-7 opacity-100">
           {task.kind === "habit" && onHabit && (
             <>
               <button
@@ -558,7 +558,14 @@ export function TaskCard({
             <IconBtn label="Move left" onClick={() => onQuickMove(task, -1)} icon="arrowL" />
           )}
           {!done && onQuickMove && (
-            <IconBtn label="Complete" onClick={() => onQuickMove(task, 1)} icon="chevronR" tone="#5fd6a4" />
+            <button
+              className="btn btn-verdant !gap-1 !px-2 !py-1 !text-[10px]"
+              onClick={(e) => { e.stopPropagation(); onQuickMove(task, 1); }}
+              title="Complete quest"
+            >
+              <Icon name="check" size={11} />
+              <span>Complete</span>
+            </button>
           )}
           {done && onQuickMove && !isLast && (
             <IconBtn label="Reopen" onClick={() => onQuickMove(task, -1)} icon="chevronL" tone="#f0803c" />
@@ -585,7 +592,7 @@ export function TaskCard({
 function IconBtn({ label, onClick, icon, tone }: { label: string; onClick: () => void; icon: Parameters<typeof Icon>[0]["name"]; tone?: string }) {
   return (
     <button
-      className="tooltip grid size-6 place-items-center rounded-md border border-white/8 bg-void/45 text-parchment-dim transition hover:border-gold/40 hover:text-gold active:scale-90"
+      className="tooltip grid size-7 place-items-center rounded-md border border-white/12 bg-void/55 text-parchment-dim transition hover:border-gold/40 hover:text-gold active:scale-90"
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       aria-label={label}
       data-tip={label}
