@@ -170,9 +170,10 @@ export async function loadState(): Promise<GameState> {
   const inv = await db.select().from(inventory);
   const chron = await db.select().from(chronicle).orderBy(desc(chronicle.createdAt)).limit(60);
   const [npc] = await db.select().from(npcState).where(eq(npcState.id, NPC_ID));
-  const reconciled = await runNightfall(hero);
+  // State reads must not advance the game clock or mutate player progress.
+  // Daily rollover is an explicit player action handled by runAction("nightfall").
   return {
-    hero: reconciled ?? hero,
+    hero,
     columns: cols,
     tasks: ts,
     inventory: inv,
@@ -194,79 +195,6 @@ async function log(entry: { kind: string; message: string; detail?: string; xp?:
 }
 
 /** Dailies left in the fray at the turn of the day bite the hero. */
-async function runNightfall(hero: Hero): Promise<Hero | null> {
-  const today = dayKey();
-  if (!hero || hero.lastActiveDay === today) return null;
-  const all = await db.select().from(tasks);
-  const colById = new Map((await db.select().from(columns)).map((c) => [c.id, c]));
-  const doneCol = [...colById.values()].find((c) => c.kind === "done");
-  const activeCol = [...colById.values()].find((c) => c.kind === "active");
-  if (!doneCol || !activeCol) {
-    await db.update(heroes).set({ lastActiveDay: today }).where(eq(heroes.id, HERO_ID));
-    return null;
-  }
-
-  let hpLoss = 0;
-  const missed: string[] = [];
-  const resetIds: string[] = [];
-  for (const t of all) {
-    if (t.kind !== "daily") continue;
-    if (t.columnId === doneCol.id) {
-      // completed yesterday -> recycle into the fray for today
-      resetIds.push(t.id);
-    } else if (t.columnId === activeCol.id) {
-      hpLoss += Math.round(DIFFICULTIES[t.difficulty as Difficulty].hp * 1.5);
-      missed.push(t.title);
-    }
-  }
-
-  if (resetIds.length) {
-    await db
-      .update(tasks)
-      .set({ columnId: activeCol.id, completedAt: null })
-      .where(inArray(tasks.id, resetIds));
-  }
-  if (missed.length) {
-    await db
-      .update(tasks)
-      .set({ streak: 0, value: sql`${tasks.value} - 1` })
-      .where(
-        and(
-          inArray(
-            tasks.id,
-            all.filter((t) => t.kind === "daily" && t.columnId === activeCol.id).map((t) => t.id),
-          ),
-        ),
-      );
-  }
-
-  const newStreak = hpLoss > 0 ? 0 : hero.streak + 1;
-  const newHp = Math.max(1, hero.hp - hpLoss);
-  const patch: Partial<Hero> = {
-    lastActiveDay: today,
-    streak: newStreak,
-    bestStreak: Math.max(hero.bestStreak, newStreak),
-    hp: newHp,
-  };
-  await db.update(heroes).set(patch).where(eq(heroes.id, HERO_ID));
-
-  if (missed.length) {
-    await log({
-      kind: "loss",
-      message: "Nightfall: the rites went undone",
-      detail: `${missed.length} daily rite(s) missed — ${hpLoss} HP lost.`,
-    });
-  } else {
-    await log({
-      kind: "dawn",
-      message: "A new dawn over the Ember camp",
-      detail: `Streak of ${newStreak} day(s) holds.`,
-    });
-  }
-  const [fresh] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
-  return fresh ?? null;
-}
-
 // ---------------------------------------------------------------------------
 // Hero maths
 // ---------------------------------------------------------------------------
@@ -347,7 +275,7 @@ export async function completeTask(task: Task, hero: Hero, columnKind: ColumnKin
   });
 
   if (loot) {
-    await bumpInventory(loot.id, 1);
+    // Inventory is persisted by moveTask inside the same transaction as the reward.
     fx.loot = [{ id: loot.id, name: loot.name, icon: loot.icon }];
   }
 
@@ -388,76 +316,106 @@ export async function moveTask(
   toColumnId: string,
   orderedIds: string[],
 ): Promise<{ fx?: Fx }> {
-  const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId));
-  if (!task) return {};
-  const cols = await db.select().from(columns);
-  const from = cols.find((c) => c.id === task.columnId);
-  const to = cols.find((c) => c.id === toColumnId);
-  if (!to) return {};
-  const [hero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
-  const today = dayKey();
-  let fx: Fx | undefined;
+  return db.transaction(async (tx) => {
+    // Lock the quest and hero so two concurrent requests cannot award the same completion.
+    const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId)).for("update");
+    if (!task) return {};
+    const cols = await tx.select().from(columns);
+    const from = cols.find((c) => c.id === task.columnId);
+    const to = cols.find((c) => c.id === toColumnId);
+    if (!to) return {};
+    const [hero] = await tx.select().from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
+    if (!hero) return {};
 
-  const becameDone = to.kind === "done" && from?.kind !== "done";
-  const leftDone = to.kind !== "done" && from?.kind === "done";
+    const today = dayKey();
+    let fx: Fx | undefined;
+    const becameDone = to.kind === "done" && from?.kind !== "done";
+    const leftDone = to.kind !== "done" && from?.kind === "done";
 
-  if (becameDone) {
-    const res = await completeTask(task, hero, from?.kind ?? "backlog");
-    fx = res.fx;
-    const streakPatch: Partial<Hero> =
-      hero.lastActiveDay === today ? {} : { lastActiveDay: today, streak: hero.streak + 1, bestStreak: Math.max(hero.bestStreak, hero.streak + 1) };
-    await saveHero(clampHero(hero, { ...res.patch, ...streakPatch }));
-    await db
-      .update(tasks)
-      .set({ columnId: toColumnId, completedAt: new Date(), streak: task.streak + 1, completions: task.completions + 1, value: task.value + 1 })
-      .where(eq(tasks.id, taskId));
-    await log({
-      kind: fx.crit ? "crit" : "complete",
-      message: task.title,
-      detail: `${DIFFICULTIES[task.difficulty as Difficulty].label} · ${to.title}${fx.loot?.length ? ` · loot: ${fx.loot[0].name}` : ""}`,
-      xp: fx.xp,
-      gold: fx.gold,
-    });
-    if (fx.levelUps) {
-      await log({ kind: "level", message: `Level ${hero.level + fx.levelUps} attained`, detail: epithetForLevel(hero.level + fx.levelUps), xp: 0, gold: 0 });
+    if (becameDone) {
+      // completedAt is retained when a task is reopened. Daily rollover clears it,
+      // allowing one reward per day for a daily rite and one reward total for a quest.
+      const rewardEligible = task.completedAt === null;
+      if (rewardEligible) {
+        const res = await completeTask(task, hero, from?.kind ?? "backlog");
+        fx = res.fx;
+        const streakPatch: Partial<Hero> =
+          hero.lastActiveDay === today
+            ? {}
+            : { lastActiveDay: today, streak: hero.streak + 1, bestStreak: Math.max(hero.bestStreak, hero.streak + 1) };
+
+        await tx.update(heroes).set(clampHero(hero, { ...res.patch, ...streakPatch })).where(eq(heroes.id, HERO_ID));
+        await tx.update(tasks)
+          .set({
+            columnId: toColumnId,
+            completedAt: new Date(),
+            streak: task.streak + 1,
+            completions: task.completions + 1,
+            value: task.value + 1,
+          })
+          .where(eq(tasks.id, taskId));
+
+        if (fx.loot?.length) {
+          const lootId = fx.loot[0].id;
+          const [row] = await tx.select().from(inventory).where(eq(inventory.itemId, lootId)).for("update");
+          if (row) await tx.update(inventory).set({ qty: row.qty + 1 }).where(eq(inventory.id, row.id));
+          else await tx.insert(inventory).values({ id: uid(), itemId: lootId, qty: 1 });
+        }
+
+        await tx.insert(chronicle).values({
+          id: uid(),
+          kind: fx.crit ? "crit" : "complete",
+          message: task.title,
+          detail: `${DIFFICULTIES[task.difficulty as Difficulty].label} · ${to.title}${fx.loot?.length ? ` · loot: ${fx.loot[0].name}` : ""}`,
+          xp: fx.xp ?? 0,
+          gold: fx.gold ?? 0,
+          createdAt: new Date(),
+        });
+        if (fx.levelUps) {
+          await tx.insert(chronicle).values({
+            id: uid(),
+            kind: "level",
+            message: `Level ${hero.level + fx.levelUps} attained`,
+            detail: epithetForLevel(hero.level + fx.levelUps),
+            xp: 0,
+            gold: 0,
+            createdAt: new Date(),
+          });
+        }
+      } else {
+        // Reopening a completed quest is allowed, but cannot be used to farm rewards.
+        await tx.update(tasks).set({ columnId: toColumnId }).where(eq(tasks.id, taskId));
+        fx = { sprite: "walk", title: "Quest resumed", message: `${task.title} is back on the board — its reward was already claimed.` };
+      }
+    } else if (leftDone) {
+      // Reopening is not a punishment: no XP, gold, HP, or completion history is taken away.
+      await tx.update(tasks).set({ columnId: toColumnId }).where(eq(tasks.id, taskId));
+      fx = { sprite: "walk", title: "Quest reopened", message: `${task.title} is back in progress.` };
+    } else {
+      await tx.update(tasks).set({ columnId: toColumnId }).where(eq(tasks.id, taskId));
+      if (to.kind === "active" && from && from.kind !== "active") {
+        fx = { sprite: "walk", message: `${task.title} joins the fray` };
+      }
     }
-  } else if (leftDone) {
-    // Undo: claw back most of the reward, task returns to life.
-    const d = DIFFICULTIES[task.difficulty as Difficulty];
-    const back = Math.round(d.xp * 0.5);
-    const backGold = Math.round(d.gold * 0.5);
-    await saveHero(
-      clampHero(hero, {
-        xp: Math.max(0, hero.xp - back),
-        gold: Math.max(0, hero.gold - backGold),
-        questsSlain: Math.max(0, hero.questsSlain - 1),
-      }),
-    );
-    await db
-      .update(tasks)
-      .set({ columnId: toColumnId, completedAt: null, streak: Math.max(0, task.streak - 1), completions: Math.max(0, task.completions - 1), value: task.value - 1 })
-      .where(eq(tasks.id, taskId));
-    await log({ kind: "undo", message: `${task.title} stirs again`, detail: `Rewards unclaimed · −${back} XP −${backGold} gold` });
-    fx = { xp: -back, gold: -backGold, sprite: "hurt", title: "Quest unslain", message: `${task.title} returned to the ${to.title}` };
-  } else {
-    await db.update(tasks).set({ columnId: toColumnId }).where(eq(tasks.id, taskId));
-    if (to.kind === "active" && from && from.kind !== "active") {
-      fx = { sprite: "walk", message: `${task.title} joins the fray` };
+
+    // Persist the client-provided order within the destination column.
+    for (let i = 0; i < orderedIds.length; i++) {
+      if (orderedIds[i] === taskId) continue;
+      await tx.update(tasks).set({ position: i }).where(and(eq(tasks.id, orderedIds[i]), eq(tasks.columnId, toColumnId)));
     }
-  }
+    const taskPosition = orderedIds.indexOf(taskId);
+    if (taskPosition >= 0) {
+      await tx.update(tasks).set({ position: taskPosition }).where(eq(tasks.id, taskId));
+    }
 
-  // persist ordering
-  for (let i = 0; i < orderedIds.length; i++) {
-    if (orderedIds[i] === taskId) continue;
-    await db.update(tasks).set({ position: i }).where(eq(tasks.id, orderedIds[i]));
-  }
-  await db.update(tasks).set({ position: orderedIds.indexOf(taskId) }).where(eq(tasks.id, taskId));
-
-  if (fx && fx.levelUps) {
-    const [h] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
-    fx = { ...fx, sprite: "levelup", title: `LEVEL ${h.level}!`, message: `You are now ${h.epithet}` };
-  }
-  return { fx };
+    if (fx?.levelUps) {
+      const [freshHero] = await tx.select().from(heroes).where(eq(heroes.id, HERO_ID));
+      if (freshHero) {
+        fx = { ...fx, sprite: "levelup", title: `LEVEL ${freshHero.level}!`, message: `You are now ${freshHero.epithet}` };
+      }
+    }
+    return { fx };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -616,29 +574,48 @@ export async function runAction(
       return { fx: { sprite: "levelup", statPoints: -1, title: "Attribute raised", message: `+1 ${payload.stat.toUpperCase()}` } };
     }
     case "nightfall": {
+      // Camp is a recovery checkpoint, not a punishment. Missed dailies remain available;
+      // completed dailies return to the active column for the next day.
       const activeCol = (await db.select().from(columns)).find((c) => c.kind === "active");
-      if (!activeCol) return {};
-      const pending = (await db.select().from(tasks)).filter((t) => t.kind === "daily" && t.columnId === activeCol.id);
-      let loss = 0;
-      for (const t of pending) {
-        loss += Math.round(DIFFICULTIES[t.difficulty as Difficulty].hp * 1.5);
-        await db.update(tasks).set({ streak: 0, value: t.value - 1 }).where(eq(tasks.id, t.id));
-      }
-      const kept = loss > 0 ? 0 : hero.streak;
-      await saveHero(
-        clampHero(hero, {
-          hp: hero.hp - loss,
-          streak: kept,
-          bestStreak: Math.max(hero.bestStreak, kept),
-          lastActiveDay: dayKey(),
-        }),
-      );
-      await log({
-        kind: loss ? "loss" : "dawn",
-        message: loss ? "The night bell tolls" : "The night bell tolls — all rites kept",
-        detail: loss ? `${pending.length} unfinished rite(s) · −${loss} HP` : "Streak broken but no wounds taken",
+      const doneCol = (await db.select().from(columns)).find((c) => c.kind === "done");
+      if (!activeCol || !doneCol) return {};
+
+      const rolled = await db.transaction(async (tx) => {
+        const [lockedHero] = await tx.select().from(heroes).where(eq(heroes.id, HERO_ID)).for("update");
+        if (!lockedHero) return 0;
+        const completedDailies = await tx.select({ id: tasks.id }).from(tasks).where(
+          and(eq(tasks.kind, "daily"), eq(tasks.columnId, doneCol.id)),
+        );
+        if (completedDailies.length) {
+          await tx.update(tasks)
+            .set({ columnId: activeCol.id, completedAt: null })
+            .where(inArray(tasks.id, completedDailies.map((t) => t.id)));
+        }
+        await tx.update(heroes).set({ lastActiveDay: dayKey() }).where(eq(heroes.id, HERO_ID));
+        if (completedDailies.length) {
+          await tx.insert(chronicle).values({
+            id: uid(),
+            kind: "dawn",
+            message: "Camp made — a new day awaits",
+            detail: `${completedDailies.length} daily rite(s) refreshed. Unfinished rites remain available; no HP or streak lost.`,
+            xp: 0,
+            gold: 0,
+            createdAt: new Date(),
+          });
+        }
+        return completedDailies.length;
       });
-      return { fx: { hp: -loss, sprite: loss ? "hurt" : "cheer", title: loss ? "The rites went undone" : "Rites complete", message: loss ? `−${loss} HP at nightfall` : "No HP lost at nightfall" } };
+
+      return {
+        fx: {
+          sprite: "rest",
+          title: "Camp made",
+          message: rolled
+            ? `${rolled} daily rite(s) refreshed. Rest well — tomorrow is another chance.`
+            : "Rest well. Unfinished quests will be waiting, without penalty.",
+        },
+        npcLine: "A new day is another page, not a debt. Rest, then begin again.",
+      };
     }
     case "revive": {
       if (hero.hp > 0) return { fx: { message: "You are still standing." } };
