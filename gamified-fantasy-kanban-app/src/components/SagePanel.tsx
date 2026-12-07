@@ -33,7 +33,7 @@ export function SagePanel() {
     setAmbient(null);
   }, [npcSay?.id, npcSay]);
 
-  // He mutters on her own when left alone with you.
+  // She sometimes mutters when left alone when left alone with you.
   useEffect(() => {
     const t = setInterval(() => {
       if (document.hidden) return;
@@ -80,7 +80,7 @@ export function SagePanel() {
         <button
           className="relative shrink-0 cursor-pointer rounded-xl outline-none transition active:scale-95"
           onClick={() => void talk("chat")}
-          aria-label="Speak with Alaric"
+          aria-label="Speak with Sylphine"
           style={{ filter: "drop-shadow(0 6px 12px rgba(0,0,0,0.55))" }}
         >
           <span className="glow-pulse absolute -inset-2 rounded-full" style={{ background: "radial-gradient(circle, rgba(111,242,224,0.22), transparent 68%)" }} />
@@ -90,7 +90,7 @@ export function SagePanel() {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <h3 className="truncate font-display text-[13px] font-bold uppercase tracking-[0.1em] text-parchment">Alaric</h3>
+            <h3 className="truncate font-display text-[13px] font-bold uppercase tracking-[0.1em] text-parchment">Sylphine</h3>
             <span className="chip shrink-0" style={{ color: mood.color }}>
               {mood.label}
             </span>
@@ -101,7 +101,7 @@ export function SagePanel() {
             aria-live="polite"
             aria-atomic="true"
           >
-            <span className="block whitespace-normal break-words">{typed || <span className="opacity-60">Alaric is gathering her thoughts…</span>}</span>
+            <span className="block whitespace-normal break-words">{typed || <span className="opacity-60">Sylphine is gathering her thoughts…</span>}</span>
             <span className="ml-0.5 inline-block h-3 w-[2px] translate-y-[1px] bg-[#33260f] opacity-70" style={{ animation: "twinkle 1s steps(2) infinite" }} />
           </div>
         </div>
