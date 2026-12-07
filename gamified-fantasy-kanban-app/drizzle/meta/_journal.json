@@ -8,6 +8,13 @@
       "when": 1796661822949,
       "tag": "0000_classy_phantom_reporter",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796685880000,
+      "tag": "0001_rename_codex_characters",
+      "breakpoints": true
     }
   ]
 }
