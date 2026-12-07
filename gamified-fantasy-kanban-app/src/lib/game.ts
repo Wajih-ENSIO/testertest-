@@ -223,7 +223,7 @@ export const HERO_BARKS: Record<string, string[]> = {
     "Drag a quest into the fray when ready.",
     "I sharpen my blade while you think.",
     "Small quests, daily. That's the secret.",
-    "Alaric has been watching the road.",
+    "Sylphine has been watching the road.",
   ],
   pet: ["Hey! Armour is not a pillow.", "…that one was nice, actually.", "Careful of the pauldrons."],
   poor: ["Not enough coin for that, hero.", "Gold first, glory second."],
@@ -234,7 +234,7 @@ export function pick<T>(arr: readonly T[]): T {
 }
 
 // ---------------------------------------------------------------------------
-// NPC — Alaric, the Ember Sage
+// NPC — Sylphine, the Ember Sage
 // ---------------------------------------------------------------------------
 
 export type NpcMood = "cheerful" | "proud" | "worried" | "mischievous" | "sleepy";
@@ -285,7 +285,7 @@ export const NPC_LINES: Record<string, string[]> = {
 
 export const NPC_TIPS = [
   "Epic quests are worth 110 XP — save them for when you are truly awake.",
-  "Daily Rites that linger in the fray will bite you at nightfall.",
+  "Missed Daily Rites remain on your board. No penalty — return when you are ready.",
   "The Keen Edge boon stacks with being Hydrated. Both, always.",
   "CON raises your max HP. Boring stat, saves lives.",
   "Drag a card between columns with the rune grip — or tap the arrows.",
