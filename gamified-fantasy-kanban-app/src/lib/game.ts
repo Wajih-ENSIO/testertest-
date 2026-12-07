@@ -223,7 +223,7 @@ export const HERO_BARKS: Record<string, string[]> = {
     "Drag a quest into the fray when ready.",
     "I sharpen my blade while you think.",
     "Small quests, daily. That's the secret.",
-    "Sylphine has been watching the road.",
+    "Alaric has been watching the road.",
   ],
   pet: ["Hey! Armour is not a pillow.", "…that one was nice, actually.", "Careful of the pauldrons."],
   poor: ["Not enough coin for that, hero.", "Gold first, glory second."],
@@ -234,7 +234,7 @@ export function pick<T>(arr: readonly T[]): T {
 }
 
 // ---------------------------------------------------------------------------
-// NPC — Sylphine, the Ember Sage
+// NPC — Alaric, the Ember Sage
 // ---------------------------------------------------------------------------
 
 export type NpcMood = "cheerful" | "proud" | "worried" | "mischievous" | "sleepy";
