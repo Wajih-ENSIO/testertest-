@@ -1,0 +1,757 @@
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  chronicle,
+  columns,
+  heroes,
+  inventory,
+  npcState,
+  tasks,
+  type ChronicleRow,
+  type Column,
+  type Hero,
+  type InventoryRow,
+  type Npc,
+  type Task,
+} from "@/db/schema";
+import {
+  BUFFS,
+  CRIT_CHANCE,
+  DIFFICULTIES,
+  NPC_LINES,
+  NPC_TIPS,
+  SHOP,
+  activeBuffs,
+  dayKey,
+  epithetForLevel,
+  levelProgress,
+  multipliers,
+  pick,
+  rollLoot,
+  xpToNext,
+  type BuffId,
+  type Difficulty,
+} from "./game";
+
+export const HERO_ID = "hero";
+export const NPC_ID = "sage";
+
+export type Fx = {
+  xp?: number;
+  gold?: number;
+  hp?: number;
+  mp?: number;
+  crit?: boolean;
+  levelUps?: number;
+  loot?: { id: string; name: string; icon: string }[];
+  title?: string;
+  message?: string;
+  sprite?: "attack" | "cheer" | "drink" | "rest" | "hurt" | "levelup" | "idle" | "walk";
+  npcLine?: string;
+  fallen?: boolean;
+  statPoints?: number;
+};
+
+export type GameState = {
+  hero: Hero;
+  columns: Column[];
+  tasks: Task[];
+  inventory: InventoryRow[];
+  chronicle: ChronicleRow[];
+  npc: Npc;
+};
+
+const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto
+  ? crypto.randomUUID().slice(0, 12)
+  : Math.random().toString(36).slice(2, 14));
+
+// ---------------------------------------------------------------------------
+// Seeding
+// ---------------------------------------------------------------------------
+
+const SEED_COLUMNS = [
+  { id: "col-scroll", title: "Scroll of Quests", subtitle: "Everything you could do", kind: "backlog", accent: "#7aa2f7", rune: "✦" },
+  { id: "col-fray", title: "In the Fray", subtitle: "Being fought right now", kind: "active", accent: "#f2c14e", rune: "⚔" },
+  { id: "col-besieged", title: "Besieged", subtitle: "Blocked or waiting", kind: "blocked", accent: "#f0803c", rune: "◍" },
+  { id: "col-slain", title: "Vanquished", subtitle: "Slain and chronicled", kind: "done", accent: "#5fd6a4", rune: "☑" },
+];
+
+const SEED_TASKS: {
+  columnId: string;
+  title: string;
+  notes: string;
+  difficulty: Difficulty;
+  kind: "quest" | "daily" | "habit";
+  tags: string[];
+  due?: string;
+}[] = [
+  { columnId: "col-scroll", title: "Slay the Inbox Wyrm", notes: "Every unread scroll is a scale. Burn through 25 of them.", difficulty: "hard", kind: "quest", tags: ["work"] },
+  { columnId: "col-scroll", title: "Forge the Weekly Plan", notes: "Three quests, no more. A hero with thirty quests has none.", difficulty: "medium", kind: "quest", tags: ["planning"] },
+  { columnId: "col-scroll", title: "Learn the Old Tongue", notes: "20 minutes of the language grimoire.", difficulty: "medium", kind: "daily", tags: ["study"] },
+  { columnId: "col-scroll", title: "Repair the Armour", notes: "Tidy the workspace, oil the hinges, close the 40 tabs.", difficulty: "trivial", kind: "quest", tags: ["home"] },
+  { columnId: "col-scroll", title: "The Long March", notes: "Walk or run 5km. Boots on, complaints off.", difficulty: "hard", kind: "daily", tags: ["body"] },
+  { columnId: "col-scroll", title: "Brew the Focus Draught", notes: "One deep-work session, phone in another room.", difficulty: "medium", kind: "quest", tags: ["work", "focus"] },
+  { columnId: "col-fray", title: "Drink from the Well", notes: "Eight cups. The most boring potion, the best results.", difficulty: "trivial", kind: "daily", tags: ["body"] },
+  { columnId: "col-fray", title: "Chart the Realm Map", notes: "Finish the wireframe for the north gate feature.", difficulty: "hard", kind: "quest", tags: ["work"], due: dayKey(new Date(Date.now() + 86400000)) },
+  { columnId: "col-fray", title: "Mend the Village Fence", notes: "Call mother. She is the village.", difficulty: "easy", kind: "daily", tags: ["kin"] },
+  { columnId: "col-besieged", title: "Parley with the Gold-Smith", notes: "Waiting on the invoice from the freelance raid.", difficulty: "medium", kind: "quest", tags: ["work"], },
+  { columnId: "col-slain", title: "Sharpen the Blade", notes: "Cleaned the desk, oiled the keyboard, aligned the chair.", difficulty: "easy", kind: "quest", tags: ["home"] },
+];
+
+export async function ensureRealm(): Promise<void> {
+  const [existingHero] = await db.select({ id: heroes.id }).from(heroes).where(eq(heroes.id, HERO_ID));
+  if (existingHero) return;
+
+  const today = dayKey();
+  await db.insert(columns).values(
+    SEED_COLUMNS.map((c, i) => ({ ...c, position: i })),
+  );
+  await db.insert(heroes).values({
+    id: HERO_ID,
+    name: "Aelar",
+    epithet: epithetForLevel(1),
+    level: 1,
+    xp: 24,
+    hp: 50,
+    maxHp: 50,
+    mp: 20,
+    maxMp: 20,
+    gold: 42,
+    streak: 1,
+    bestStreak: 1,
+    questsSlain: 1,
+    lastActiveDay: today,
+    buffs: [],
+  });
+  await db.insert(npcState).values({
+    id: NPC_ID,
+    name: "Sylphine",
+    mood: "cheerful",
+    line: "The embers guttered when you arrived — a good omen, or a rude one.",
+    lastSpokenAt: new Date(),
+  });
+  await db.insert(inventory).values([
+    { id: uid(), itemId: "waterskin", qty: 2 },
+    { id: uid(), itemId: "potion-health", qty: 1 },
+    { id: uid(), itemId: "bedroll", qty: 1 },
+  ]);
+  await db.insert(tasks).values(
+    SEED_TASKS.map((t, i) => ({
+      id: uid(),
+      columnId: t.columnId,
+      title: t.title,
+      notes: t.notes,
+      difficulty: t.difficulty,
+      kind: t.kind,
+      tags: t.tags,
+      due: t.due ?? null,
+      position: i,
+      value: 0,
+      streak: t.columnId === "col-slain" ? 1 : 0,
+      completions: t.columnId === "col-slain" ? 1 : 0,
+      completedAt: t.columnId === "col-slain" ? new Date() : null,
+    })),
+  );
+  await db.insert(chronicle).values([
+    { id: uid(), kind: "note", message: "The chronicle was opened.", detail: "A new hero takes the Ember oath.", createdAt: new Date() },
+    { id: uid(), kind: "complete", message: "Sharpen the Blade", detail: "Easy quest vanquished", xp: 14, gold: 5, createdAt: new Date(Date.now() - 3600_000) },
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+export async function loadState(): Promise<GameState> {
+  await ensureRealm();
+  const [hero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+  const cols = await db.select().from(columns).orderBy(asc(columns.position));
+  const ts = await db.select().from(tasks).orderBy(asc(tasks.position), asc(tasks.createdAt));
+  const inv = await db.select().from(inventory);
+  const chron = await db.select().from(chronicle).orderBy(desc(chronicle.createdAt)).limit(60);
+  const [npc] = await db.select().from(npcState).where(eq(npcState.id, NPC_ID));
+  const reconciled = await runNightfall(hero);
+  return {
+    hero: reconciled ?? hero,
+    columns: cols,
+    tasks: ts,
+    inventory: inv,
+    chronicle: chron,
+    npc: npc,
+  };
+}
+
+async function log(entry: { kind: string; message: string; detail?: string; xp?: number; gold?: number }) {
+  await db.insert(chronicle).values({
+    id: uid(),
+    kind: entry.kind,
+    message: entry.message,
+    detail: entry.detail ?? "",
+    xp: entry.xp ?? 0,
+    gold: entry.gold ?? 0,
+    createdAt: new Date(),
+  });
+}
+
+/** Dailies left in the fray at the turn of the day bite the hero. */
+async function runNightfall(hero: Hero): Promise<Hero | null> {
+  const today = dayKey();
+  if (!hero || hero.lastActiveDay === today) return null;
+  const all = await db.select().from(tasks);
+  const colById = new Map((await db.select().from(columns)).map((c) => [c.id, c]));
+  const doneCol = [...colById.values()].find((c) => c.kind === "done");
+  const activeCol = [...colById.values()].find((c) => c.kind === "active");
+  if (!doneCol || !activeCol) {
+    await db.update(heroes).set({ lastActiveDay: today }).where(eq(heroes.id, HERO_ID));
+    return null;
+  }
+
+  let hpLoss = 0;
+  const missed: string[] = [];
+  const resetIds: string[] = [];
+  for (const t of all) {
+    if (t.kind !== "daily") continue;
+    if (t.columnId === doneCol.id) {
+      // completed yesterday -> recycle into the fray for today
+      resetIds.push(t.id);
+    } else if (t.columnId === activeCol.id) {
+      hpLoss += Math.round(DIFFICULTIES[t.difficulty as Difficulty].hp * 1.5);
+      missed.push(t.title);
+    }
+  }
+
+  if (resetIds.length) {
+    await db
+      .update(tasks)
+      .set({ columnId: activeCol.id, completedAt: null })
+      .where(inArray(tasks.id, resetIds));
+  }
+  if (missed.length) {
+    await db
+      .update(tasks)
+      .set({ streak: 0, value: sql`${tasks.value} - 1` })
+      .where(
+        and(
+          inArray(
+            tasks.id,
+            all.filter((t) => t.kind === "daily" && t.columnId === activeCol.id).map((t) => t.id),
+          ),
+        ),
+      );
+  }
+
+  const newStreak = hpLoss > 0 ? 0 : hero.streak + 1;
+  const newHp = Math.max(1, hero.hp - hpLoss);
+  const patch: Partial<Hero> = {
+    lastActiveDay: today,
+    streak: newStreak,
+    bestStreak: Math.max(hero.bestStreak, newStreak),
+    hp: newHp,
+  };
+  await db.update(heroes).set(patch).where(eq(heroes.id, HERO_ID));
+
+  if (missed.length) {
+    await log({
+      kind: "loss",
+      message: "Nightfall: the rites went undone",
+      detail: `${missed.length} daily rite(s) missed — ${hpLoss} HP lost.`,
+    });
+  } else {
+    await log({
+      kind: "dawn",
+      message: "A new dawn over the Ember camp",
+      detail: `Streak of ${newStreak} day(s) holds.`,
+    });
+  }
+  const [fresh] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+  return fresh ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Hero maths
+// ---------------------------------------------------------------------------
+
+async function saveHero(patch: Partial<Hero>): Promise<Hero> {
+  await db.update(heroes).set(patch).where(eq(heroes.id, HERO_ID));
+  const [fresh] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+  return fresh;
+}
+
+function clampHero(hero: Hero, patch: Partial<Hero>) {
+  const maxHp = patch.maxHp ?? hero.maxHp;
+  const maxMp = patch.maxMp ?? hero.maxMp;
+  const hp = Math.max(0, Math.min(maxHp, patch.hp ?? Math.min(hero.hp, maxHp)));
+  const mp = Math.max(0, Math.min(maxMp, patch.mp ?? Math.min(hero.mp, maxMp)));
+  return { ...patch, hp, mp };
+}
+
+/** Adds XP, cascading level-ups. Returns the patch + fx payload. */
+function grantXp(hero: Hero, rawXp: number): { patch: Partial<Hero>; fx: Fx } {
+  let xp = hero.xp + Math.round(rawXp);
+  let level = hero.level;
+  let levels = 0;
+  let statPoints = hero.statPoints;
+  let maxHp = hero.maxHp;
+  let maxMp = hero.maxMp;
+  while (xp >= xpToNext(level)) {
+    xp -= xpToNext(level);
+    level += 1;
+    levels += 1;
+    statPoints += 1;
+    maxHp += 5;
+    maxMp += 3;
+  }
+  const patch: Partial<Hero> = {
+    xp,
+    level,
+    statPoints,
+    maxHp,
+    maxMp,
+    epithet: epithetForLevel(level),
+  };
+  if (levels > 0) {
+    patch.hp = maxHp;
+    patch.mp = maxMp;
+  }
+  return { patch, fx: { levelUps: levels, statPoints: levels } };
+}
+
+function addBuff(hero: Hero, id: BuffId): Partial<Hero> {
+  const def = BUFFS[id];
+  const live = activeBuffs(hero.buffs).filter((b) => b.id !== id);
+  live.push({ id, label: def.label, icon: def.icon, until: Date.now() + def.minutes * 60_000 });
+  return { buffs: live };
+}
+
+// ---------------------------------------------------------------------------
+// Quest completion
+// ---------------------------------------------------------------------------
+
+export async function completeTask(task: Task, hero: Hero, columnKind: ColumnKindOf): Promise<{ patch: Partial<Hero>; fx: Fx }> {
+  const d = DIFFICULTIES[task.difficulty as Difficulty];
+  const { xpMul, goldMul } = multipliers(hero.buffs);
+  const crit = Math.random() < CRIT_CHANCE + hero.dex * 0.004;
+  const xpBase = d.xp * xpMul * (1 + hero.int * 0.012) * (crit ? 1.6 : 1);
+  const goldBase = d.gold * goldMul * (1 + hero.str * 0.01) * (crit ? 1.5 : 1);
+  const xp = Math.round(xpBase);
+  const gold = Math.max(1, Math.round(goldBase));
+  const loot = rollLoot(hero.dex);
+
+  const { patch, fx } = grantXp(hero, xp);
+  const next: Partial<Hero> = clampHero(hero, {
+    ...patch,
+    gold: hero.gold + gold,
+    mp: Math.min(hero.maxMp, hero.mp + 3),
+    questsSlain: hero.questsSlain + 1,
+    ...(fx.levelUps ? {} : {}),
+  });
+
+  if (loot) {
+    await bumpInventory(loot.id, 1);
+    fx.loot = [{ id: loot.id, name: loot.name, icon: loot.icon }];
+  }
+
+  void columnKind;
+  return {
+    patch: next,
+    fx: {
+      ...fx,
+      xp,
+      gold,
+      crit,
+      title: crit ? "CRITICAL STRIKE!" : "Quest vanquished",
+      message: `${task.title} · +${xp} XP · +${gold} gold`,
+      sprite: fx.levelUps ? "levelup" : "attack",
+    },
+  };
+}
+
+type ColumnKindOf = Column["kind"];
+
+async function bumpInventory(itemId: string, delta: number) {
+  const [row] = await db.select().from(inventory).where(eq(inventory.itemId, itemId));
+  if (row) {
+    const qty = Math.max(0, row.qty + delta);
+    if (qty === 0) await db.delete(inventory).where(eq(inventory.id, row.id));
+    else await db.update(inventory).set({ qty }).where(eq(inventory.id, row.id));
+  } else if (delta > 0) {
+    await db.insert(inventory).values({ id: uid(), itemId, qty: delta });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Moving tasks between columns
+// ---------------------------------------------------------------------------
+
+export async function moveTask(
+  taskId: string,
+  toColumnId: string,
+  orderedIds: string[],
+): Promise<{ fx?: Fx }> {
+  const [task] = await db.select().from(tasks).where(eq(tasks.id, taskId));
+  if (!task) return {};
+  const cols = await db.select().from(columns);
+  const from = cols.find((c) => c.id === task.columnId);
+  const to = cols.find((c) => c.id === toColumnId);
+  if (!to) return {};
+  const [hero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+  const today = dayKey();
+  let fx: Fx | undefined;
+
+  const becameDone = to.kind === "done" && from?.kind !== "done";
+  const leftDone = to.kind !== "done" && from?.kind === "done";
+
+  if (becameDone) {
+    const res = await completeTask(task, hero, from?.kind ?? "backlog");
+    fx = res.fx;
+    const streakPatch: Partial<Hero> =
+      hero.lastActiveDay === today ? {} : { lastActiveDay: today, streak: hero.streak + 1, bestStreak: Math.max(hero.bestStreak, hero.streak + 1) };
+    await saveHero(clampHero(hero, { ...res.patch, ...streakPatch }));
+    await db
+      .update(tasks)
+      .set({ columnId: toColumnId, completedAt: new Date(), streak: task.streak + 1, completions: task.completions + 1, value: task.value + 1 })
+      .where(eq(tasks.id, taskId));
+    await log({
+      kind: fx.crit ? "crit" : "complete",
+      message: task.title,
+      detail: `${DIFFICULTIES[task.difficulty as Difficulty].label} · ${to.title}${fx.loot?.length ? ` · loot: ${fx.loot[0].name}` : ""}`,
+      xp: fx.xp,
+      gold: fx.gold,
+    });
+    if (fx.levelUps) {
+      await log({ kind: "level", message: `Level ${hero.level + fx.levelUps} attained`, detail: epithetForLevel(hero.level + fx.levelUps), xp: 0, gold: 0 });
+    }
+  } else if (leftDone) {
+    // Undo: claw back most of the reward, task returns to life.
+    const d = DIFFICULTIES[task.difficulty as Difficulty];
+    const back = Math.round(d.xp * 0.5);
+    const backGold = Math.round(d.gold * 0.5);
+    await saveHero(
+      clampHero(hero, {
+        xp: Math.max(0, hero.xp - back),
+        gold: Math.max(0, hero.gold - backGold),
+        questsSlain: Math.max(0, hero.questsSlain - 1),
+      }),
+    );
+    await db
+      .update(tasks)
+      .set({ columnId: toColumnId, completedAt: null, streak: Math.max(0, task.streak - 1), completions: Math.max(0, task.completions - 1), value: task.value - 1 })
+      .where(eq(tasks.id, taskId));
+    await log({ kind: "undo", message: `${task.title} stirs again`, detail: `Rewards unclaimed · −${back} XP −${backGold} gold` });
+    fx = { xp: -back, gold: -backGold, sprite: "hurt", title: "Quest unslain", message: `${task.title} returned to the ${to.title}` };
+  } else {
+    await db.update(tasks).set({ columnId: toColumnId }).where(eq(tasks.id, taskId));
+    if (to.kind === "active" && from && from.kind !== "active") {
+      fx = { sprite: "walk", message: `${task.title} joins the fray` };
+    }
+  }
+
+  // persist ordering
+  for (let i = 0; i < orderedIds.length; i++) {
+    if (orderedIds[i] === taskId) continue;
+    await db.update(tasks).set({ position: i }).where(eq(tasks.id, orderedIds[i]));
+  }
+  await db.update(tasks).set({ position: orderedIds.indexOf(taskId) }).where(eq(tasks.id, taskId));
+
+  if (fx && fx.levelUps) {
+    const [h] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+    fx = { ...fx, sprite: "levelup", title: `LEVEL ${h.level}!`, message: `You are now ${h.epithet}` };
+  }
+  return { fx };
+}
+
+// ---------------------------------------------------------------------------
+// Camp interactions
+// ---------------------------------------------------------------------------
+
+export type CampAction =
+  | "drink"
+  | "rest"
+  | "sharpen"
+  | "meditate"
+  | "pet"
+  | "use"
+  | "buy"
+  | "equip"
+  | "unequip"
+  | "allocate"
+  | "nightfall"
+  | "revive"
+  | "rename";
+
+export async function runAction(
+  action: CampAction,
+  payload: { itemId?: string; stat?: "str" | "int" | "con" | "dex"; name?: string } = {},
+): Promise<{ fx?: Fx; npcLine?: string }> {
+  const [hero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+  const item = payload.itemId ? SHOP.find((s) => s.id === payload.itemId) : undefined;
+  const rows = await db.select().from(inventory);
+  const owned = (id: string) => rows.find((r) => r.itemId === id)?.qty ?? 0;
+
+  switch (action) {
+    case "drink": {
+      const has = owned("waterskin");
+      if (has > 0) {
+        await bumpInventory("waterskin", -1);
+        await saveHero(clampHero(hero, { ...addBuff(hero, "hydrated"), hp: hero.hp + 4 }));
+        await log({ kind: "drink", message: "You drink from the Moonwell waterskin", detail: "Hydrated: +15% XP for 45 minutes" });
+        return { fx: { hp: 4, sprite: "drink", title: "Hydrated", message: "+15% XP for 45 min" }, npcLine: "Water first, glory second. Correct order." };
+      }
+      await saveHero(clampHero(hero, { hp: hero.hp + 3, mp: hero.mp + 2 }));
+      await log({ kind: "drink", message: "A sip from the cold spring", detail: "+3 HP, +2 MP" });
+      return { fx: { hp: 3, mp: 2, sprite: "drink", title: "A cool sip", message: "No waterskins left — buy more from the Sage" } };
+    }
+    case "rest": {
+      if (activeBuffs(hero.buffs).some((b) => b.id === "rested")) {
+        return { fx: { sprite: "rest", message: "You are already Well Rested — the fire can wait." }, npcLine: "You rested an hour ago. Rest is a rite, not a snack." };
+      }
+      const hasBedroll = owned("bedroll") > 0;
+      if (hasBedroll) await bumpInventory("bedroll", -1);
+      const heal = hasBedroll ? 30 : 14;
+      await saveHero(clampHero(hero, { ...addBuff(hero, "rested"), hp: hero.hp + heal, mp: hero.mp + 8 }));
+      await log({ kind: "rest", message: hasBedroll ? "You unroll the Ember bedroll and sleep" : "You rest by the campfire", detail: `+${heal} HP, +8 MP · Well Rested: +20% gold for 1h` });
+      return { fx: { hp: heal, mp: 8, sprite: "rest", title: "Well Rested", message: `+${heal} HP · +20% gold for 1h` }, npcLine: "Sleep is the oldest healing spell. Use it often." };
+    }
+    case "sharpen": {
+      if (hero.mp < 5) return { fx: { message: "Not enough focus (MP) to hone the blade." }, npcLine: "Your mind is frayed. Meditate, or drink the azure." };
+      await saveHero(clampHero(hero, { ...addBuff(hero, "sharp"), mp: hero.mp - 5 }));
+      await log({ kind: "sharpen", message: "You whet the blade until it sings", detail: "Keen Edge: +10% XP for 30 minutes (5 MP)" });
+      return { fx: { mp: -5, sprite: "attack", title: "Keen Edge", message: "+10% XP for 30 min" } };
+    }
+    case "meditate": {
+      const recent = await db
+        .select({ id: chronicle.id })
+        .from(chronicle)
+        .where(and(eq(chronicle.kind, "meditate"), gt(chronicle.createdAt, new Date(Date.now() - 10 * 60_000))))
+        .limit(1);
+      if (recent.length) return { fx: { message: "Your mind is still settling — meditate again soon." }, npcLine: "Patience. Even tea needs to steep." };
+      const gain = 8 + Math.round(hero.int / 2);
+      await saveHero(clampHero(hero, { mp: hero.mp + gain, hp: hero.hp + 3 }));
+      await log({ kind: "meditate", message: "You breathe with the ember-light", detail: `+${gain} MP, +3 HP` });
+      return { fx: { mp: gain, hp: 3, sprite: "cheer", title: "Mind cleared", message: `+${gain} MP` } };
+    }
+    case "pet": {
+      return { fx: { sprite: "cheer", message: "You rouse the hero's spirits." }, npcLine: pick(["Go on then, finish the quest. I believe in you. Loudly.", "Morale is a stat too. Nobody writes it down.", "Careful — heroes are sticky after tonics."]) };
+    }
+    case "use": {
+      if (!item || owned(item.id) <= 0) return { fx: { message: "You do not have that item." } };
+      await bumpInventory(item.id, -1);
+      if (item.id === "potion-health") {
+        await saveHero(clampHero(hero, { hp: hero.hp + 20 }));
+        await log({ kind: "item", message: "Crimson Tonic downed", detail: "+20 HP" });
+        return { fx: { hp: 20, sprite: "drink", title: "Crimson Tonic", message: "+20 HP" } };
+      }
+      if (item.id === "potion-mana") {
+        await saveHero(clampHero(hero, { mp: hero.mp + 20 }));
+        await log({ kind: "item", message: "Azure Elixir downed", detail: "+20 MP" });
+        return { fx: { mp: 20, sprite: "drink", title: "Azure Elixir", message: "+20 MP" } };
+      }
+      if (item.id === "waterskin") {
+        await saveHero(clampHero(hero, { ...addBuff(hero, "hydrated"), hp: hero.hp + 4 }));
+        await log({ kind: "drink", message: "Moonwell water drunk", detail: "Hydrated: +15% XP for 45 min" });
+        return { fx: { hp: 4, sprite: "drink", title: "Hydrated", message: "+15% XP for 45 min" } };
+      }
+      if (item.id === "bedroll") {
+        await saveHero(clampHero(hero, { ...addBuff(hero, "rested"), hp: hero.hp + 30, mp: hero.mp + 8 }));
+        await log({ kind: "rest", message: "Ember bedroll used", detail: "+30 HP, +8 MP" });
+        return { fx: { hp: 30, mp: 8, sprite: "rest", title: "Well Rested", message: "+30 HP" } };
+      }
+      if (item.id === "boon_blessing") {
+        await saveHero(clampHero(hero, addBuff(hero, "blessed")));
+        await log({ kind: "item", message: "The Sage's blessing settles on your shoulders", detail: "+25% gold for 2 hours" });
+        return { fx: { sprite: "cheer", title: "Blessed", message: "+25% gold for 2 hours" } };
+      }
+      return { fx: { message: "That item cannot be used from here." } };
+    }
+    case "buy": {
+      if (!item) return { fx: { message: "Unknown wares." } };
+      if (hero.gold < item.cost) {
+        return { fx: { sprite: "hurt", message: `Needs ${item.cost} gold — you have ${hero.gold}.` }, npcLine: "Coin-light, are we? Epics pay like they mean it." };
+      }
+      await saveHero({ gold: hero.gold - item.cost });
+      await bumpInventory(item.id, 1);
+      await log({ kind: "buy", message: `Purchased ${item.name}`, detail: `−${item.cost} gold`, gold: -item.cost });
+      return { fx: { gold: -item.cost, sprite: "cheer", title: "Purchased", message: `${item.name} added to your satchel` }, npcLine: "A fine choice. No refunds, no returns, no tears." };
+    }
+    case "equip": {
+      if (!item || item.kind !== "gear") return { fx: { message: "That cannot be equipped." } };
+      const row = rows.find((r) => r.itemId === item.id);
+      if (!row) return { fx: { message: "You do not own that." } };
+      const sameSlot = rows.filter((r) => {
+        const def = SHOP.find((s) => s.id === r.itemId);
+        return def?.slot && def.slot === item.slot && r.id !== row.id;
+      });
+      for (const r of sameSlot) {
+        const def = SHOP.find((s) => s.id === r.itemId)!;
+        await db.update(inventory).set({ equipped: false }).where(eq(inventory.id, r.id));
+        await saveHero(clampHero(hero, { [def.stat as string]: (hero as any)[def.stat as string] - (def.bonus ?? 0) } as Partial<Hero>));
+      }
+      await db.update(inventory).set({ equipped: true }).where(eq(inventory.id, row.id));
+      const [freshHero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+      const statPatch = { [item.stat as string]: (freshHero as any)[item.stat as string] + (item.bonus ?? 0) } as Partial<Hero>;
+      if (item.id === "armour_dawnplate") statPatch.maxHp = freshHero.maxHp + 10;
+      await saveHero(clampHero(freshHero, statPatch));
+      await log({ kind: "gear", message: `Equipped ${item.name}`, detail: item.blurb });
+      return { fx: { sprite: "cheer", title: "Equipped", message: `${item.name} — ${item.blurb}` } };
+    }
+    case "unequip": {
+      if (!item || item.kind !== "gear") return { fx: { message: "That cannot be removed." } };
+      const row = rows.find((r) => r.itemId === item.id);
+      if (!row || !row.equipped) return { fx: { message: "Not equipped." } };
+      await db.update(inventory).set({ equipped: false }).where(eq(inventory.id, row.id));
+      const patch = { [item.stat as string]: (hero as any)[item.stat as string] - (item.bonus ?? 0) } as Partial<Hero>;
+      if (item.id === "armour_dawnplate") patch.maxHp = Math.max(20, hero.maxHp - 10);
+      await saveHero(clampHero(hero, patch));
+      await log({ kind: "gear", message: `Stowed ${item.name}`, detail: "Bonus removed" });
+      return { fx: { sprite: "idle", message: `${item.name} stowed` } };
+    }
+    case "allocate": {
+      if (hero.statPoints <= 0 || !payload.stat) return { fx: { message: "No attribute points to spend." } };
+      const patch: Partial<Hero> = { statPoints: hero.statPoints - 1 };
+      (patch as any)[payload.stat] = (hero as any)[payload.stat] + 1;
+      if (payload.stat === "con") patch.maxHp = hero.maxHp + 2;
+      if (payload.stat === "int") patch.maxMp = hero.maxMp + 2;
+      await saveHero(clampHero(hero, patch));
+      await log({ kind: "stat", message: `${payload.stat.toUpperCase()} raised`, detail: `+1 ${payload.stat.toUpperCase()} · ${hero.statPoints - 1} point(s) left` });
+      return { fx: { sprite: "levelup", statPoints: -1, title: "Attribute raised", message: `+1 ${payload.stat.toUpperCase()}` } };
+    }
+    case "nightfall": {
+      const activeCol = (await db.select().from(columns)).find((c) => c.kind === "active");
+      if (!activeCol) return {};
+      const pending = (await db.select().from(tasks)).filter((t) => t.kind === "daily" && t.columnId === activeCol.id);
+      let loss = 0;
+      for (const t of pending) {
+        loss += Math.round(DIFFICULTIES[t.difficulty as Difficulty].hp * 1.5);
+        await db.update(tasks).set({ streak: 0, value: t.value - 1 }).where(eq(tasks.id, t.id));
+      }
+      const kept = loss > 0 ? 0 : hero.streak;
+      await saveHero(
+        clampHero(hero, {
+          hp: hero.hp - loss,
+          streak: kept,
+          bestStreak: Math.max(hero.bestStreak, kept),
+          lastActiveDay: dayKey(),
+        }),
+      );
+      await log({
+        kind: loss ? "loss" : "dawn",
+        message: loss ? "The night bell tolls" : "The night bell tolls — all rites kept",
+        detail: loss ? `${pending.length} unfinished rite(s) · −${loss} HP` : "Streak broken but no wounds taken",
+      });
+      return { fx: { hp: -loss, sprite: loss ? "hurt" : "cheer", title: loss ? "The rites went undone" : "Rites complete", message: loss ? `−${loss} HP at nightfall` : "No HP lost at nightfall" } };
+    }
+    case "revive": {
+      if (hero.hp > 0) return { fx: { message: "You are still standing." } };
+      const lost = Math.round(hero.gold * 0.2);
+      await saveHero({ hp: Math.round(hero.maxHp * 0.5), gold: hero.gold - lost, streak: 0, mp: Math.round(hero.maxMp * 0.5) });
+      await log({ kind: "loss", message: "The hero rises from the ashes", detail: `Revived at half health · −${lost} gold · streak lost` });
+      return { fx: { gold: -lost, sprite: "cheer", title: "Risen again", message: `Revived. ${lost} gold left at the grave.` } };
+    }
+    case "rename": {
+      if (!payload.name?.trim()) return {};
+      await saveHero({ name: payload.name.trim().slice(0, 24) });
+      await log({ kind: "note", message: "The chronicle records a new name", detail: payload.name.trim() });
+      return { fx: { sprite: "cheer", message: `Now known as ${payload.name.trim()}` } };
+    }
+    default:
+      return {};
+  }
+}
+
+// ---------------------------------------------------------------------------
+// NPC
+// ---------------------------------------------------------------------------
+
+export async function npcTalk(intent: "chat" | "greet" | "tip" | "gift" | "bounty"): Promise<{ fx?: Fx; npcLine?: string }> {
+  const [hero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
+  const [npc] = await db.select().from(npcState).where(eq(npcState.id, NPC_ID));
+  const all = await db.select().from(tasks);
+  const cols = await db.select().from(columns);
+  const openCount = all.filter((t) => t.columnId !== cols.find((c) => c.kind === "done")?.id).length;
+  const doneToday = all.filter((t) => t.completedAt && dayKey(t.completedAt) === dayKey()).length;
+  const hour = new Date().getHours();
+  let line = "";
+  let mood: string = npc.mood;
+  let fx: Fx | undefined;
+
+  if (intent === "tip") {
+    line = pick(NPC_TIPS);
+    mood = "mischievous";
+  } else if (intent === "gift") {
+    if (npc.lastGiftDay === dayKey()) {
+      line = "One gift a day, hero. My generosity has a sundial.";
+      mood = "mischievous";
+    } else {
+      const gift = pick(SHOP.filter((s) => s.kind === "consumable"));
+      await bumpInventory(gift.id, 1);
+      await db
+        .update(npcState)
+        .set({ lastGiftDay: dayKey(), giftsGiven: npc.giftsGiven + 1, chats: npc.chats + 1, mood: "cheerful", line: `Take this ${gift.name}. Go on. Before I regret it.`, lastSpokenAt: new Date() })
+        .where(eq(npcState.id, NPC_ID));
+      await log({ kind: "npc", message: `Sylphine gave you a ${gift.name}`, detail: "A gift from the Ember Sage" });
+      return { fx: { sprite: "cheer", title: "A gift!", message: `${gift.icon} ${gift.name} added to your satchel`, loot: [{ id: gift.id, name: gift.name, icon: gift.icon }] }, npcLine: `Take this ${gift.name}. Go on — before I regret it.` };
+    }
+  } else if (intent === "bounty") {
+    if (npc.lastSpokenAt && dayKey(npc.lastSpokenAt) === dayKey() && all.some((t) => t.tags.includes("bounty") && t.columnId !== cols.find((c) => c.kind === "done")?.id)) {
+      line = "The bounty stands. It is on your scroll, in your hands, in your future.";
+      mood = "worried";
+    } else {
+      const bounties = [
+        { title: "Bounty: Silence the Crowing Beast", notes: "Sylphine's familiar will not stop screaming at dawn. Solve it. (10 focused minutes, no phone.)", difficulty: "medium" as Difficulty },
+        { title: "Bounty: Retrieve the Lost Ledger", notes: "Find the missing numbers and write them down. (Tidy one account.)", difficulty: "hard" as Difficulty },
+        { title: "Bounty: Sweep the Sage's Steps", notes: "The stairs are filthy with leaves and excuses. (Clean one room.)", difficulty: "easy" as Difficulty },
+        { title: "Bounty: Deliver the Sealed Letter", notes: "Say the thing you have been not saying. (Send that message.)", difficulty: "hard" as Difficulty },
+      ];
+      const b = pick(bounties);
+      const backlog = cols.find((c) => c.kind === "backlog")!;
+      const maxPos = all.length ? Math.max(...all.map((t) => t.position)) + 1 : 0;
+      await db.insert(tasks).values({
+        id: uid(),
+        columnId: backlog.id,
+        title: b.title,
+        notes: b.notes,
+        difficulty: b.difficulty,
+        kind: "quest",
+        tags: ["bounty"],
+        position: maxPos,
+      });
+      line = "A bounty for you. Gold on completion, my gratitude optional.";
+      mood = "proud";
+      await db.update(npcState).set({ mood, line, lastSpokenAt: new Date(), chats: npc.chats + 1 }).where(eq(npcState.id, NPC_ID));
+      await log({ kind: "npc", message: "Sylphine posted a bounty", detail: b.title });
+      return { fx: { sprite: "walk", title: "New bounty!", message: b.title }, npcLine: line };
+    }
+  } else if (intent === "greet") {
+    line = pick(npcGreet(hero, doneToday, openCount, hour));
+    mood = "cheerful";
+  } else {
+    line = pick(npcChat(hero, doneToday, openCount, hour));
+    mood = hero.hp < hero.maxHp * 0.3 ? "worried" : doneToday >= 3 ? "proud" : "mischievous";
+  }
+
+  await db.update(npcState).set({ mood, line, chats: npc.chats + 1, lastSpokenAt: new Date() }).where(eq(npcState.id, NPC_ID));
+  return { fx, npcLine: line };
+}
+
+function npcGreet(hero: Hero, doneToday: number, open: number, hour: number): string[] {
+  const pool = NPC_LINES;
+  if (hour >= 21 || hour < 5) return pool.night;
+  if (hero.hp < hero.maxHp * 0.3) return pool.lowHp;
+  if (doneToday >= 3) return pool.praise;
+  if (open > 8) return pool.many;
+  if (hero.gold < 15) return pool.broke;
+  return pool.greet;
+}
+
+function npcChat(hero: Hero, doneToday: number, open: number, hour: number): string[] {
+  const pool = NPC_LINES;
+  const nearLevel = levelProgress(hero.level, hero.xp).pct > 75;
+  if (hero.hp <= 0) return ["You are a corpse. An impressive one, but a corpse. Rise.", "The chronicle has your name in the wrong column. Fix that."];
+  if (nearLevel) return ["One more quest and you level. I can hear the stars adjusting.", "You are close to the next rank. Do not stop now, hero."];
+  if (hero.hp < hero.maxHp * 0.3) return pool.lowHp;
+  if (doneToday >= 3) return pool.praise;
+  if (open > 8) return pool.many;
+  if (hero.gold < 15) return pool.broke;
+  if (hour >= 21 || hour < 5) return pool.night;
+  return [...pool.idle, ...pool.greet];
+}
