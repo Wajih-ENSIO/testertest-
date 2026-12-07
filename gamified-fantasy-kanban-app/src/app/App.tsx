@@ -11,7 +11,8 @@ import { Icon, type IconName } from "@/components/icons";
 import type { Task } from "@/db/schema";
 import { levelProgress } from "@/lib/game";
 
-type MobileTab = "hero" | "board" | "sage" | "log";
+type Section = "today" | "quests" | "character" | "chronicles" | "journal" | "tavern";
+const SECTIONS: { id: Section; label: string; icon: IconName }[] = [{id:"today",label:"Today",icon:"home"},{id:"quests",label:"Quests",icon:"scroll"},{id:"character",label:"Character",icon:"user"},{id:"chronicles",label:"Chronicles",icon:"book"},{id:"journal",label:"Journal",icon:"edit"},{id:"tavern",label:"Tavern",icon:"coin"}];
 
 export default function App({ initial }: { initial: GameState | null }) {
   return (
@@ -24,7 +25,7 @@ export default function App({ initial }: { initial: GameState | null }) {
 function Shell() {
   const { state, ready } = useGame();
   const [dialog, setDialog] = useState<DialogTarget>(null);
-  const [tab, setTab] = useState<MobileTab>("board");
+  const [section, setSection] = useState<Section>("today");
   const [ledgerTab, setLedgerTab] = useState<"market" | "satchel" | "chronicle">("chronicle");
 
   const onEdit = useCallback((task: Task | null, columnId?: string) => setDialog({ task, columnId }), []);
@@ -48,7 +49,7 @@ function Shell() {
       }
       if (e.key.toLowerCase() === "m") {
         setLedgerTab((t) => (t === "market" ? "chronicle" : "market"));
-        setTab("log");
+        setSection("tavern");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -143,64 +144,23 @@ function Shell() {
           </div>
         </header>
 
-        {/* ---------------- Layout ---------------- */}
-        <main className="grid flex-1 gap-2.5 lg:grid-cols-[250px_minmax(0,1fr)_300px] xl:grid-cols-[280px_minmax(0,1fr)_350px] lg:gap-3.5">
-          {/* left: hero */}
-          <div className={`${tab === "hero" ? "block" : "hidden"} lg:block`}>
-            <div className="flex flex-col gap-2.5 lg:sticky lg:top-3.5">
-              <HeroPanel />
-              <div className="lg:hidden">
-                <SagePanel />
-              </div>
-            </div>
-          </div>
-
-          {/* centre: board */}
-          <div className={`min-w-0 ${tab === "board" ? "block" : "hidden"} lg:block`}>
-            <Board onEdit={onEdit} />
-          </div>
-
-          {/* right: sage + ledger */}
-          <div className={`${tab === "sage" || tab === "log" ? "flex" : "hidden"} flex-col gap-2.5 lg:flex`}>
-            <div className={tab === "log" ? "hidden lg:block" : "block"}>
-              <SagePanel />
-            </div>
-            <div className={tab === "sage" ? "hidden lg:flex lg:flex-1" : "flex flex-1 flex-col"}>
-              <LedgerPanel tab={ledgerTab} setTab={setLedgerTab} />
-            </div>
-          </div>
+        <nav className="panel mb-3 flex gap-1 overflow-x-auto p-1.5" aria-label="Main navigation">
+          {SECTIONS.map((item) => <button key={item.id} className="tab flex shrink-0 items-center gap-2 !px-3 !py-2" data-active={section === item.id ? "yes" : "no"} onClick={() => setSection(item.id)}><Icon name={item.icon} size={14} /><span>{item.label}</span></button>)}
+        </nav>
+        <main className="min-h-[60vh] flex-1 space-y-3">
+          {section === "today" && <div className="grid gap-3 lg:grid-cols-[minmax(260px,0.8fr)_1.2fr]"><div><HeroPanel /><div className="mt-3"><SagePanel /></div></div><div className="space-y-3"><section className="panel p-4"><p className="font-pixel text-[10px] uppercase tracking-[0.18em] text-gold/75">Your next chapter</p><h2 className="title-carve mt-2 text-2xl">Welcome back, {hero.name}.</h2><p className="mt-2 text-sm leading-relaxed text-parchment-dim">You do not need to conquer the whole map today. Choose one meaningful quest. The rest can wait.</p><div className="mt-4 flex flex-wrap gap-2"><button className="btn btn-gold" onClick={() => onEdit(null)}><Icon name="plus" size={14}/> Inscribe a quest</button><button className="btn btn-ghost" onClick={() => setSection("quests")}><Icon name="scroll" size={14}/> Quest board</button></div><div className="mt-4 grid grid-cols-2 gap-2">{[["Open quests",openCount],["Completed",doneCount],["Current streak",hero.streak],["Level",hero.level]].map(([label,value])=><div key={label} className="rounded-xl border border-white/8 bg-void/35 p-2.5"><span className="text-[10px] text-parchment-dim">{label}</span><p className="mt-1 font-pixel text-xl text-parchment">{value}</p></div>)}</div></section><section className="panel p-4"><h3 className="title-carve text-lg">A gentle reminder</h3><p className="mt-2 text-sm leading-relaxed text-parchment-dim">Progress is not a perfect streak. Returning after a difficult day is progress, too.</p></section></div></div>}
+          {section === "quests" && <section><PageHeading title="Quest Board" subtitle="Gather your intentions, choose your next step, and move each quest at your own pace."/><Board onEdit={onEdit}/></section>}
+          {section === "character" && <section><PageHeading title={hero.name} subtitle="Your character grows through the choices you make."/><div className="grid gap-3 lg:grid-cols-[minmax(280px,420px)_1fr]"><HeroPanel/><div className="panel p-4"><p className="font-pixel text-[10px] uppercase tracking-[0.18em] text-gold/75">Attributes</p><div className="mt-3 grid grid-cols-2 gap-2">{[["STR",hero.str],["DEX",hero.dex],["CON",hero.con],["INT",hero.int]].map(([name,value])=><div key={name} className="rounded-xl border border-white/8 bg-void/35 p-3"><span className="font-pixel text-[10px] text-gold">{name}</span><p className="mt-1 font-pixel text-2xl text-parchment">{value}</p></div>)}</div><p className="mt-3 text-[11px] text-parchment-dim">Wisdom and Charisma will join the character sheet with the six-attribute progression update.</p><div className="mt-4 grid grid-cols-2 gap-2"><MiniMetric label="Level" value={hero.level}/><MiniMetric label="Quests completed" value={hero.questsSlain}/><MiniMetric label="Best streak" value={hero.bestStreak}/><MiniMetric label="Stat points" value={hero.statPoints}/></div></div></div></section>}
+          {section === "chronicles" && <section><PageHeading title="Chronicles" subtitle="Your victories, discoveries, setbacks and returns — all part of the story."/><div className="grid gap-3 lg:grid-cols-[minmax(260px,0.8fr)_1.2fr]"><SagePanel/><LedgerPanel tab="chronicle" setTab={setLedgerTab}/></div></section>}
+          {section === "journal" && <JournalSection/>}
+          {section === "tavern" && <section><PageHeading title="The Tavern" subtitle="Spend your earned gold, tend your supplies, and take a breath."/><div className="grid gap-3 lg:grid-cols-[minmax(260px,0.8fr)_1.2fr]"><SagePanel/><LedgerPanel tab="market" setTab={setLedgerTab}/></div></section>}
         </main>
 
-        <footer className="mt-3 hidden items-center justify-between px-1 font-pixel text-[9.5px] uppercase tracking-[0.16em] text-parchment-dim/45 lg:flex">
-          <span>Drag by the rune grip · Tap a card to amend · Double-tap title to edit</span>
-          <span>Questline v1.0 — the ember keeps your score</span>
-        </footer>
-      </div>
+        <footer className="mt-5 hidden items-center justify-between px-1 font-pixel text-[9.5px] uppercase tracking-[0.16em] text-parchment-dim/45 lg:flex"><span>Your pace is part of the path · Rest is not failure</span><span>CODEX · The ember keeps your story</span></footer>      </div>
 
-      {/* ---------------- Mobile tab bar ---------------- */}
-      <nav className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/8 bg-[linear-gradient(180deg,rgba(12,9,26,0.92),rgba(7,5,15,0.99))] px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur-md lg:hidden">
-        <div className="mx-auto flex max-w-md items-stretch justify-between gap-1">
-          {(
-            [
-              ["hero", "Hero", "user"],
-              ["board", "Quests", "scroll"],
-              ["sage", "Sage", "chat"],
-              ["log", "Ledger", "book"],
-            ] as [MobileTab, string, IconName][]
-          ).map(([id, label, icon]) => (
-            <button
-              key={id}
-              className="tab flex flex-1 flex-col items-center gap-0.5 !px-1 !py-1.5"
-              data-active={tab === id ? "yes" : "no"}
-              onClick={() => setTab(id)}
-            >
-              <Icon name={icon} size={15} />
-              <span className="!text-[9px]">{label}</span>
-              {id === "board" && openCount > 0 && (
-                <span className="absolute -top-0.5 right-3 rounded-full bg-gold px-1 font-pixel text-[9px] text-void">{openCount}</span>
-              )}
-            </button>
-          ))}
+      <nav className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/8 bg-[linear-gradient(180deg,rgba(12,9,26,0.94),rgba(7,5,15,0.99))] px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-xl items-stretch justify-around gap-0.5">
+          {SECTIONS.map((item) => <button key={item.id} className="tab flex min-w-0 flex-1 flex-col items-center gap-0.5 !px-0.5 !py-1.5" data-active={section === item.id ? "yes" : "no"} onClick={() => setSection(item.id)}><Icon name={item.icon} size={15}/><span className="truncate !text-[8px]">{item.label}</span></button>)}
         </div>
       </nav>
 
@@ -259,3 +219,7 @@ function BootScreen() {
     </div>
   );
 }
+
+function PageHeading({title,subtitle}:{title:string;subtitle:string}){return <div className="mb-4 px-1"><h2 className="title-carve text-2xl sm:text-3xl">{title}</h2><p className="mt-1 max-w-2xl text-sm text-parchment-dim">{subtitle}</p></div>;}
+function MiniMetric({label,value}:{label:string;value:number}){return <div className="rounded-xl border border-white/8 bg-void/35 p-2.5"><span className="text-[10px] text-parchment-dim">{label}</span><p className="mt-1 font-pixel text-xl text-parchment">{value}</p></div>;}
+function JournalSection(){const [entry,setEntry]=useState("");const [items,setItems]=useState<{id:number;date:string;text:string}[]>([]);useEffect(()=>{try{const raw=window.localStorage.getItem("codex-journal-v1");if(raw)setItems(JSON.parse(raw));}catch{/* ignore malformed local data */}},[]);const save=()=>{const text=entry.trim();if(!text)return;const next=[{id:Date.now(),date:new Date().toLocaleDateString(),text},...items].slice(0,50);setItems(next);window.localStorage.setItem("codex-journal-v1",JSON.stringify(next));setEntry("");};return <section><PageHeading title="Journal" subtitle="A quiet place to leave a note for the person you are becoming."/><div className="grid gap-3 lg:grid-cols-2"><div className="panel p-4"><label htmlFor="codex-journal-entry" className="font-pixel text-[10px] uppercase tracking-[0.18em] text-gold/75">Daily reflection</label><textarea id="codex-journal-entry" className="field mt-3 min-h-44 w-full resize-y" rows={7} value={entry} onChange={e=>setEntry(e.target.value)} placeholder="What weighed on you? What went well? What do you want to remember?"/><div className="mt-3 flex justify-end"><button className="btn btn-gold" disabled={!entry.trim()} onClick={save}><Icon name="book" size={14}/> Preserve entry</button></div><p className="mt-2 text-[10px] text-parchment-dim">Entries are stored in this browser on this device for now.</p></div><div className="panel p-4"><p className="font-pixel text-[10px] uppercase tracking-[0.18em] text-parchment-dim">Past reflections</p><div className="mt-3 space-y-3">{items.length?items.map(item=><article key={item.id} className="border-b border-white/8 pb-3 last:border-0"><p className="font-pixel text-[10px] text-gold/75">{item.date}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-parchment-dim">{item.text}</p></article>):<p className="text-sm text-parchment-dim">Your pages are still blank. The first entry need not be profound.</p>}</div></div></div></section>;}
