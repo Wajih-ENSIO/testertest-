@@ -80,10 +80,10 @@ function Shell() {
             </span>
             <div className="leading-none">
               <h1 className="title-carve text-[17px] lg:text-[20px]">
-                GAMEFY
+                CODEX
               </h1>
               <p className="mt-0.5 font-pixel text-[8.5px] uppercase tracking-[0.22em] text-parchment-dim/75 lg:text-[9.5px]">
-                The Hero&apos;s Chronicle
+                Your life · Your character · Your campaign
               </p>
             </div>
           </div>
@@ -250,7 +250,7 @@ function BootScreen() {
         <div className="mx-auto mb-4 grid size-14 place-items-center rounded-xl border border-gold/40 bg-night-2">
           <Icon name="sword" size={26} className="glow-pulse text-gold" />
         </div>
-        <h1 className="title-carve text-3xl">GAMEFY</h1>
+        <h1 className="title-carve text-3xl">CODEX</h1>
         <p className="mt-2 font-pixel text-[11px] uppercase tracking-[0.2em] text-parchment-dim">Lighting the ember…</p>
         <div className="mx-auto mt-4 h-1 w-40 overflow-hidden rounded-full bg-black/60">
           <span className="block h-full w-1/3 rounded-full bg-gold" style={{ animation: "shimmer 1.2s linear infinite" }} />
