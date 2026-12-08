@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -26,7 +26,7 @@ import { Icon } from "./icons";
 /* ------------------------------------------------------------------ */
 export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: string) => void }) {
   const { state, moveTask, habit, deleteTask, busy } = useGame();
-  const [local, setLocal] = useState<Record<string, Task[]>>({});
+  const [localState, setLocalState] = useState<{ tasks: Task[]; columns: Column[]; groups: Record<string, Task[]> } | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [query, setQuery] = useState("");
@@ -38,15 +38,20 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
   const today = dayKey();
   const filtering = Boolean(query.trim() || tag || overdueOnly);
 
-  useEffect(() => {
-    if (!columns.length) return;
-    const grouped: Record<string, Task[]> = {};
-    for (const c of columns) grouped[c.id] = [];
-    for (const t of tasks) (grouped[t.columnId] ??= []).push(t);
-    for (const k of Object.keys(grouped)) grouped[k].sort((a, b) => a.position - b.position);
-    setLocal(grouped);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state?.tasks, state?.columns]);
+  const grouped = useMemo(() => {
+    const next: Record<string, Task[]> = {};
+    for (const c of columns) next[c.id] = [];
+    for (const t of tasks) (next[t.columnId] ??= []).push(t);
+    for (const k of Object.keys(next)) next[k].sort((a, b) => a.position - b.position);
+    return next;
+  }, [columns, tasks]);
+  const local = localState?.tasks === tasks && localState.columns === columns ? localState.groups : grouped;
+  const setLocal = (update: (previous: Record<string, Task[]>) => Record<string, Task[]>) => {
+    setLocalState((previous) => {
+      const base = previous?.tasks === tasks && previous.columns === columns ? previous.groups : grouped;
+      return { tasks, columns, groups: update(base) };
+    });
+  };
 
   const allTags = useMemo(() => {
     const s = new Set<string>();
