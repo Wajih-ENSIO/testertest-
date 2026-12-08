@@ -167,7 +167,7 @@ export function LevelUpOverlay() {
                 {hero.statPoints} attribute point{hero.statPoints > 1 ? "s" : ""} to spend
               </p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                {(["str", "int", "con", "dex"] as const).map((s) => (
+                {(["str", "dex", "con", "int", "wis", "cha"] as const).map((s) => (
                   <button
                     key={s}
                     className="btn btn-ghost justify-between !px-2.5 !py-1.5"
@@ -181,7 +181,7 @@ export function LevelUpOverlay() {
                 ))}
               </div>
               <p className="mt-2 text-[11px] leading-snug text-parchment-dim">
-                STR boosts gold · INT boosts XP · CON raises max HP · DEX boosts crits and loot
+                STR boosts gold · INT boosts XP · CON raises HP · DEX boosts crits · WIS and CHA shape future perks
               </p>
             </div>
           )}
