@@ -62,6 +62,7 @@ export const tasks = pgTable("tasks", {
   attribute: text("attribute"),
   recurrence: text("recurrence").notNull().default("none"),
   seriesId: text("series_id"),
+  recurrencePaused: boolean("recurrence_paused").notNull().default(false),
   subtasks: jsonb("subtasks").$type<{ id: string; title: string; done: boolean }[]>().notNull().default(sql.raw("'[]'::jsonb")),
   due: text("due"),
   position: integer("position").notNull().default(0),
