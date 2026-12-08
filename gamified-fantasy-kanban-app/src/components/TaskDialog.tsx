@@ -27,7 +27,7 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
   const [priority, setPriority] = useState(() => editing?.priority ?? "normal");
   const [estimateMinutes, setEstimateMinutes] = useState(() => editing?.estimateMinutes ? String(editing.estimateMinutes) : "");
   const [attribute, setAttribute] = useState(() => editing?.attribute ?? "");
-  const [subtasksText, setSubtasksText] = useState(() => (editing?.subtasks ?? []).map((s) => s.title).join("\\n"));
+  const [subtasksText, setSubtasksText] = useState(() => (editing?.subtasks ?? []).map((s) => s.title).join("\n"));
   const [columnId, setColumnId] = useState(() => editing?.columnId ?? target.columnId ?? state?.columns[0]?.id ?? "");
   const [confirmDel, setConfirmDel] = useState(false);
 
@@ -54,7 +54,7 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
       priority,
       estimateMinutes: estimateMinutes ? Number(estimateMinutes) : null,
       attribute: attribute || null,
-      subtasks: subtasksText.split("\\n").map((title) => title.trim()).filter(Boolean).slice(0, 30).map((title) => {
+      subtasks: subtasksText.split("\n").map((title) => title.trim()).filter(Boolean).slice(0, 30).map((title) => {
         const previous = editing?.subtasks?.find((s) => s.title === title);
         return { title, done: previous?.done ?? false };
       }),
@@ -212,7 +212,7 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
 
           <label className="block">
             <span className="mb-1 block font-pixel text-[10px] uppercase tracking-[0.14em] text-parchment-dim">Quest steps / subtasks</span>
-            <textarea className="field min-h-[84px] resize-y" value={subtasksText} onChange={(e) => setSubtasksText(e.target.value)} placeholder={"One step per line\\nGather what you need\\nDo the main task\\nReview the result"} />
+            <textarea className="field min-h-[84px] resize-y" value={subtasksText} onChange={(e) => setSubtasksText(e.target.value)} placeholder={"One step per line\nGather what you need\nDo the main task\nReview the result"} />
             <span className="mt-1 block text-[10px] text-parchment-dim/70">Up to 30 steps. You can tick them off on the quest card.</span>
           </label>
 
