@@ -389,7 +389,7 @@ export async function moveTask(
           .where(eq(tasks.id, taskId));
 
         // Recurring quests spawn their next occurrence in the same transaction as the reward.
-        const nextDue = nextRecurrenceDue(task.recurrence, task.due, today);
+        const nextDue = task.recurrencePaused ? null : nextRecurrenceDue(task.recurrence, task.due, today);
         const backlog = cols.find((column) => column.kind === "backlog");
         if (nextDue && backlog) {
           const backlogTasks = await tx.select({ position: tasks.position }).from(tasks).where(eq(tasks.columnId, backlog.id));
@@ -407,6 +407,7 @@ export async function moveTask(
             attribute: task.attribute,
             recurrence: task.recurrence,
             seriesId: task.seriesId ?? task.id,
+            recurrencePaused: false,
             subtasks: task.subtasks.map((step) => ({ id: uid(), title: step.title, done: false })),
             due: nextDue,
             position: nextPosition,
