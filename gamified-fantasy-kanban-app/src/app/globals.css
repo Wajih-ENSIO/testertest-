@@ -5,21 +5,21 @@
   --font-pixel: "Pixelify Sans", ui-monospace, monospace;
   --font-body: "Barlow", system-ui, sans-serif;
 
-  --color-void: #07060f;
-  --color-night: #0b0916;
-  --color-night-2: #120e22;
-  --color-stone: #1a1430;
-  --color-stone-2: #221a3d;
-  --color-edge: #382b5c;
-  --color-parchment: #f3e9d2;
-  --color-parchment-dim: #cdbb96;
-  --color-gold: #f2c14e;
-  --color-gold-deep: #a8762a;
-  --color-ember: #f0803c;
-  --color-blood: #d0455b;
-  --color-arcane: #7aa2f7;
-  --color-verdant: #5fd6a4;
-  --color-aether: #c86bf0;
+  --color-void: #f3f1e7;
+  --color-night: #eef0e6;
+  --color-night-2: #e4eadd;
+  --color-stone: #fffdf6;
+  --color-stone-2: #eef2e8;
+  --color-edge: #cbd6c5;
+  --color-parchment: #354638;
+  --color-parchment-dim: #6b7b6b;
+  --color-gold: #a77c32;
+  --color-gold-deep: #795b2b;
+  --color-ember: #b86f48;
+  --color-blood: #bd626b;
+  --color-arcane: #6685b5;
+  --color-verdant: #548d69;
+  --color-aether: #9673b4;
 }
 
 * {
