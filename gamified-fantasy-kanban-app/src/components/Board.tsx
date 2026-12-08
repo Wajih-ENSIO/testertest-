@@ -309,6 +309,61 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
 }
 
 /* ------------------------------------------------------------------ */
+function RecurringManager({ tasks, columns, onEdit, busy }: {
+  tasks: Task[];
+  columns: Column[];
+  onEdit: (task: Task | null, columnId?: string) => void;
+  busy: boolean;
+}) {
+  const { updateTask } = useGame();
+  const doneId = columns.find((column) => column.kind === "done")?.id;
+  const routines = tasks
+    .filter((task) => task.kind === "quest" && task.recurrence !== "none" && task.columnId !== doneId)
+    .sort((a, b) => (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99"));
+
+  return (
+    <section className="panel p-3 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="title-carve text-xl">Recurring routines</h3>
+          <p className="mt-1 max-w-xl text-xs leading-relaxed text-parchment-dim">Manage the next occurrence of each scheduled quest. Pausing a series prevents future copies from being created; it never removes rewards already earned.</p>
+        </div>
+        <span className="chip text-verdant">{routines.length} active schedules</span>
+      </div>
+      {routines.length ? (
+        <div className="mt-4 grid gap-2 md:grid-cols-2">
+          {routines.map((task) => (
+            <article key={task.id} className="rounded-xl border border-edge/70 bg-stone/70 p-3">
+              <div className="flex items-start gap-2">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-verdant/30 bg-verdant/10 text-verdant">↻</span>
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-semibold text-sm text-parchment">{task.title}</h4>
+                  <p className="mt-0.5 text-[11px] text-parchment-dim">{task.recurrence} · {task.due ? "Next due " + task.due : "No due date set"}</p>
+                </div>
+                <span className={task.recurrencePaused ? "chip text-ember" : "chip text-verdant"}>{task.recurrencePaused ? "Paused" : "Running"}</span>
+              </div>
+              {task.notes && <p className="mt-2 text-xs leading-relaxed text-parchment-dim">{task.notes}</p>}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <button className="btn btn-ghost !py-1.5 !text-[11px]" onClick={() => onEdit(task)} disabled={busy}>Edit schedule</button>
+                <button className="btn !py-1.5 !text-[11px]" onClick={() => void updateTask(task.id, { recurrencePaused: !task.recurrencePaused })} disabled={busy}>
+                  {task.recurrencePaused ? "Resume" : "Pause"}
+                </button>
+                <button className="btn btn-ghost !py-1.5 !text-[11px] text-blood" onClick={() => void updateTask(task.id, { recurrence: "none", recurrencePaused: false })} disabled={busy}>End series</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-4 rounded-xl border border-dashed border-edge p-6 text-center">
+          <p className="font-display text-base text-parchment">No recurring quests yet</p>
+          <p className="mt-1 text-xs text-parchment-dim">Create a quest and choose daily, weekly or monthly recurrence to manage it here.</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 function ColumnLane({
   column,
   tasks,
