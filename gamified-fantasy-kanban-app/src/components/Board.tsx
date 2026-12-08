@@ -248,7 +248,33 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
         </span>
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDragging(false); setActiveId(null); }}>
+      <div className="panel mb-2.5 flex flex-wrap items-center gap-2 p-2.5">
+        <select className="field !w-auto !py-1.5 !text-xs" aria-label="Filter by type" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+          <option value="all">All types</option><option value="quest">Quests</option><option value="daily">Daily rites</option><option value="habit">Habits</option>
+        </select>
+        <select className="field !w-auto !py-1.5 !text-xs" aria-label="Filter by priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+          <option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
+        </select>
+        <select className="field !w-auto !py-1.5 !text-xs" aria-label="Filter by attribute" value={attributeFilter} onChange={(e) => setAttributeFilter(e.target.value)}>
+          <option value="all">All attributes</option><option value="str">STR</option><option value="dex">DEX</option><option value="con">CON</option><option value="int">INT</option><option value="wis">WIS</option><option value="cha">CHA</option>
+        </select>
+        <select className="field !w-auto !py-1.5 !text-xs" aria-label="Sort quests" value={sortMode} onChange={(e) => setSortMode(e.target.value)}>
+          <option value="manual">Manual order</option><option value="priority">Priority</option><option value="due">Due date</option><option value="duration">Duration</option><option value="title">Title</option>
+        </select>
+        <button className="btn btn-ghost !py-1.5 !text-[11px]" onClick={() => setRecurringOnly((v) => !v)} aria-pressed={recurringOnly}>↻ Recurring only</button>
+        {(kindFilter !== "all" || priorityFilter !== "all" || attributeFilter !== "all" || sortMode !== "manual" || recurringOnly) && <button className="btn btn-ghost !py-1.5 !text-[11px]" onClick={() => {setKindFilter("all");setPriorityFilter("all");setAttributeFilter("all");setSortMode("manual");setRecurringOnly(false);}}>Reset filters</button>}
+      </div>
+
+      <div className="panel mb-2.5 flex items-center justify-between gap-2 p-2">
+        <div><p className="font-pixel text-[10px] uppercase tracking-[0.12em] text-parchment-dim">Quest workspace</p><p className="text-xs text-parchment-dim">Plan the board or maintain your recurring commitments.</p></div>
+        <div className="flex shrink-0 gap-1">
+          <button className="btn btn-gold !py-1.5 !text-[11px]" onClick={() => setViewMode("board")}>Board</button>
+          <button className="btn btn-ghost !py-1.5 !text-[11px]" onClick={() => setViewMode("recurring")}>↻ Manage routines</button>
+        </div>
+      </div>
+
+      {viewMode === "recurring" ? <RecurringManager tasks={tasks} columns={columns} onEdit={onEdit} busy={busy} /> : null}
+      {viewMode === "board" && (<DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDragging(false); setActiveId(null); }}>
       <div className="no-scrollbar -mx-1 flex snap-x-mandatory gap-3 overflow-x-auto px-1 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-3 lg:overflow-visible lg:px-0">
         {columns.map((col, ci) => (
           <ColumnLane
@@ -277,7 +303,7 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
           </div>
         ) : null}
       </DragOverlay>
-      </DndContext>
+      </DndContext>)}
     </>
   );
 }
