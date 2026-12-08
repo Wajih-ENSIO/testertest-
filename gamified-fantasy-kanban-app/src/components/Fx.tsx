@@ -119,16 +119,13 @@ export function FloatLayer() {
 /* ------------------------------------------------------------------ */
 export function LevelUpOverlay() {
   const { levelUp, closeLevelUp, state, act } = useGame();
-  const [sparkles, setSparkles] = useState<{ id: number; sx: number; sy: number; d: number }[]>([]);
-
-  useEffect(() => {
-    if (!levelUp) return;
-    const s = Array.from({ length: 18 }, (_, i) => {
+  const sparkles = useMemo(() => {
+    if (!levelUp) return [];
+    return Array.from({ length: 18 }, (_, i) => {
       const a = (i / 18) * Math.PI * 2;
       return { id: i, sx: Math.cos(a) * (70 + (i % 4) * 26), sy: Math.sin(a) * (70 + (i % 3) * 22), d: i * 40 };
     });
-    setSparkles(s);
-  }, [levelUp]);
+  }, [levelUp?.id]);
 
   if (!levelUp || !state) return null;
   const hero = state.hero;
@@ -214,18 +211,17 @@ function Stat({ label, value, color }: { label: string; value: string | number; 
 /* ------------------------------------------------------------------ */
 export function FallenOverlay() {
   const { state, act, busy } = useGame();
-  const [show, setShow] = useState(false);
+  const [shownFor, setShownFor] = useState<typeof state>(null);
   const fallen = (state?.hero.hp ?? 1) <= 0;
 
   useEffect(() => {
-    if (!fallen) {
-      setShow(false);
-      return;
-    }
-    const t = setTimeout(() => setShow(true), 700);
+    if (!fallen || !state) return;
+    const snapshot = state;
+    const t = setTimeout(() => setShownFor(snapshot), 700);
     return () => clearTimeout(t);
-  }, [fallen]);
+  }, [fallen, state]);
 
+  const show = fallen && shownFor === state;
   if (!fallen || !show || !state) return null;
 
   return (
