@@ -31,6 +31,10 @@ export async function PATCH(req: Request, { params }: Params) {
   if (typeof body.difficulty === "string") patch.difficulty = body.difficulty;
   if (typeof body.kind === "string") patch.kind = body.kind;
   if (Array.isArray(body.tags)) patch.tags = body.tags.map((t: unknown) => String(t)).slice(0, 6);
+  if (["low", "normal", "high", "urgent"].includes(body.priority)) patch.priority = body.priority;
+  if (body.estimateMinutes === null || (Number.isInteger(body.estimateMinutes) && body.estimateMinutes > 0)) patch.estimateMinutes = body.estimateMinutes === null ? null : Math.min(body.estimateMinutes, 1440);
+  if (body.attribute === null || ["str", "dex", "con", "int", "wis", "cha"].includes(body.attribute)) patch.attribute = body.attribute;
+  if (Array.isArray(body.subtasks)) patch.subtasks = body.subtasks.slice(0, 30).map((s: unknown) => ({ id: String((s as { id?: unknown })?.id ?? crypto.randomUUID().slice(0, 12)), title: String((s as { title?: unknown })?.title ?? "").trim().slice(0, 120), done: Boolean((s as { done?: unknown })?.done) })).filter((s: { title: string }) => s.title);
   if (body.due !== undefined) patch.due = body.due ? String(body.due).slice(0, 10) : null;
   if (typeof body.position === "number") patch.position = body.position;
   if (typeof body.columnId === "string") patch.columnId = body.columnId;
