@@ -299,6 +299,36 @@ export async function completeTask(task: Task, hero: Hero, columnKind: ColumnKin
 
 type ColumnKindOf = Column["kind"];
 
+function nextRecurrenceDue(recurrence: string, due: string | null, today: string): string | null {
+  if (recurrence === "none") return null;
+  const base = new Date(`${due ?? today}T00:00:00.000Z`);
+  if (Number.isNaN(base.getTime())) return null;
+  const next = new Date(base);
+  if (recurrence === "daily") next.setUTCDate(next.getUTCDate() + 1);
+  else if (recurrence === "weekly") next.setUTCDate(next.getUTCDate() + 7);
+  else if (recurrence === "monthly") {
+    const day = next.getUTCDate();
+    const monthStart = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 1));
+    const lastDay = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
+    monthStart.setUTCDate(Math.min(day, lastDay));
+    next.setTime(monthStart.getTime());
+  } else return null;
+
+  const todayDate = new Date(`${today}T00:00:00.000Z`);
+  while (next <= todayDate) {
+    if (recurrence === "daily") next.setUTCDate(next.getUTCDate() + 1);
+    else if (recurrence === "weekly") next.setUTCDate(next.getUTCDate() + 7);
+    else {
+      const day = next.getUTCDate();
+      const monthStart = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 1));
+      const lastDay = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
+      monthStart.setUTCDate(Math.min(day, lastDay));
+      next.setTime(monthStart.getTime());
+    }
+  }
+  return next.toISOString().slice(0, 10);
+}
+
 async function bumpInventory(itemId: string, delta: number) {
   const [row] = await db.select().from(inventory).where(eq(inventory.itemId, itemId));
   if (row) {
@@ -357,6 +387,35 @@ export async function moveTask(
             value: task.value + 1,
           })
           .where(eq(tasks.id, taskId));
+
+        // Recurring quests spawn their next occurrence in the same transaction as the reward.
+        const nextDue = nextRecurrenceDue(task.recurrence, task.due, today);
+        const backlog = cols.find((column) => column.kind === "backlog");
+        if (nextDue && backlog) {
+          const backlogTasks = await tx.select({ position: tasks.position }).from(tasks).where(eq(tasks.columnId, backlog.id));
+          const nextPosition = backlogTasks.length ? Math.max(...backlogTasks.map((row) => row.position)) + 1 : 0;
+          await tx.insert(tasks).values({
+            id: uid(),
+            columnId: backlog.id,
+            title: task.title,
+            notes: task.notes,
+            difficulty: task.difficulty,
+            kind: task.kind,
+            tags: task.tags,
+            priority: task.priority,
+            estimateMinutes: task.estimateMinutes,
+            attribute: task.attribute,
+            recurrence: task.recurrence,
+            seriesId: task.seriesId ?? task.id,
+            subtasks: task.subtasks.map((step) => ({ id: uid(), title: step.title, done: false })),
+            due: nextDue,
+            position: nextPosition,
+            value: 0,
+            streak: 0,
+            completions: 0,
+          });
+          fx = { ...fx, title: "Quest completed · next chapter ready", message: `${task.title} completed. The next ${task.recurrence} occurrence is waiting in your backlog.` };
+        }
 
         if (fx.loot?.length) {
           const lootId = fx.loot[0].id;
