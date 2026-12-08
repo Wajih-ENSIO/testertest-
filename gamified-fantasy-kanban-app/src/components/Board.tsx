@@ -32,11 +32,17 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [kindFilter, setKindFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [attributeFilter, setAttributeFilter] = useState("all");
+  const [recurringOnly, setRecurringOnly] = useState(false);
+  const [sortMode, setSortMode] = useState("manual");
+  const [viewMode, setViewMode] = useState<"board" | "recurring">("board");
 
   const columns = useMemo(() => state?.columns ?? [], [state?.columns]);
   const tasks = useMemo(() => state?.tasks ?? [], [state?.tasks]);
   const today = dayKey();
-  const filtering = Boolean(query.trim() || tag || overdueOnly);
+  const filtering = Boolean(query.trim() || tag || overdueOnly || kindFilter !== "all" || priorityFilter !== "all" || attributeFilter !== "all" || recurringOnly || sortMode !== "manual");
 
   const grouped = useMemo(() => {
     const next: Record<string, Task[]> = {};
@@ -68,11 +74,25 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
         if (q && !`${t.title} ${t.notes}`.toLowerCase().includes(q)) return false;
         if (tag && !t.tags.includes(tag)) return false;
         if (overdueOnly && !(t.due && t.due < today)) return false;
+        if (kindFilter !== "all" && t.kind !== kindFilter) return false;
+        if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
+        if (attributeFilter !== "all" && t.attribute !== attributeFilter) return false;
+        if (recurringOnly && (!t.recurrence || t.recurrence === "none")) return false;
         return true;
       });
+      if (sortMode !== "manual") {
+        const priorityRank: Record<string, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+        out[k].sort((a, b) => {
+          if (sortMode === "priority") return (priorityRank[a.priority] ?? 2) - (priorityRank[b.priority] ?? 2);
+          if (sortMode === "due") return (a.due ?? "9999-99-99").localeCompare(b.due ?? "9999-99-99");
+          if (sortMode === "title") return a.title.localeCompare(b.title);
+          if (sortMode === "duration") return (a.estimateMinutes ?? 99999) - (b.estimateMinutes ?? 99999);
+          return 0;
+        });
+      }
     }
     return out;
-  }, [local, filtering, query, tag, overdueOnly, today]);
+  }, [local, filtering, query, tag, overdueOnly, kindFilter, priorityFilter, attributeFilter, recurringOnly, sortMode, today]);
 
   const shownCount = useMemo(() => Object.values(visible).reduce((n, l) => n + l.length, 0), [visible]);
 
