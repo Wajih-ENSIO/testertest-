@@ -9,29 +9,23 @@ import { Icon } from "./icons";
 export type DialogTarget = { task: Task | null; columnId?: string } | null;
 
 export function TaskDialog({ target, onClose }: { target: DialogTarget; onClose: () => void }) {
-  const { state, createTask, updateTask, deleteTask, busy } = useGame();
-  const editing = target?.task ?? null;
-  const [title, setTitle] = useState("");
-  const [notes, setNotes] = useState("");
-  const [difficulty, setDifficulty] = useState<Difficulty>("medium");
-  const [kind, setKind] = useState<TaskKind>("quest");
-  const [tags, setTags] = useState("");
-  const [due, setDue] = useState("");
-  const [columnId, setColumnId] = useState("");
-  const [confirmDel, setConfirmDel] = useState(false);
+  const { state } = useGame();
+  if (!target || !state) return null;
+  const key = target.task?.id ?? `new-${target.columnId ?? "default"}`;
+  return <TaskDialogForm key={key} target={target} onClose={onClose} />;
+}
 
-  useEffect(() => {
-    if (!target || !state) return;
-    const t = target.task;
-    setTitle(t?.title ?? "");
-    setNotes(t?.notes ?? "");
-    setDifficulty((t?.difficulty as Difficulty) ?? "medium");
-    setKind((t?.kind as TaskKind) ?? "quest");
-    setTags((t?.tags ?? []).join(", "));
-    setDue(t?.due ?? "");
-    setColumnId(t?.columnId ?? target.columnId ?? state.columns[0]?.id ?? "");
-    setConfirmDel(false);
-  }, [target, state]);
+function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, null>; onClose: () => void }) {
+  const { state, createTask, updateTask, deleteTask, busy } = useGame();
+  const editing = target.task;
+  const [title, setTitle] = useState(() => editing?.title ?? "");
+  const [notes, setNotes] = useState(() => editing?.notes ?? "");
+  const [difficulty, setDifficulty] = useState<Difficulty>(() => (editing?.difficulty as Difficulty) ?? "medium");
+  const [kind, setKind] = useState<TaskKind>(() => (editing?.kind as TaskKind) ?? "quest");
+  const [tags, setTags] = useState(() => (editing?.tags ?? []).join(", "));
+  const [due, setDue] = useState(() => editing?.due ?? "");
+  const [columnId, setColumnId] = useState(() => editing?.columnId ?? target.columnId ?? state?.columns[0]?.id ?? "");
+  const [confirmDel, setConfirmDel] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,7 +35,7 @@ export function TaskDialog({ target, onClose }: { target: DialogTarget; onClose:
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  if (!target || !state) return null;
+  if (!state) return null;
   const d = DIFFICULTIES[difficulty];
 
   const submit = async () => {
@@ -137,7 +131,7 @@ export function TaskDialog({ target, onClose }: { target: DialogTarget; onClose:
               <Icon name="sparkle" size={12} />
               <span className="font-pixel">+{d.xp} XP</span>
               <span className="font-pixel text-gold">+{d.gold} gold</span>
-              <span className="text-parchment-dim/70">· miss a daily rite: −{Math.round(d.hp * 1.5)} HP</span>
+              <span className="text-parchment-dim/70">· missed days carry no penalty</span>
             </p>
           </div>
 
