@@ -125,7 +125,7 @@ export function LevelUpOverlay() {
       const a = (i / 18) * Math.PI * 2;
       return { id: i, sx: Math.cos(a) * (70 + (i % 4) * 26), sy: Math.sin(a) * (70 + (i % 3) * 22), d: i * 40 };
     });
-  }, [levelUp?.id]);
+  }, [levelUp]);
 
   if (!levelUp || !state) return null;
   const hero = state.hero;
