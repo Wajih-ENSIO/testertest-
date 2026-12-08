@@ -213,7 +213,7 @@ export function GameProvider({ initial, children }: { initial: GameState | null;
 
   useEffect(() => {
     if (initial) return;
-    void refresh();
+    void refresh().catch(() => undefined);
   }, [initial, refresh]);
 
   const guard = useCallback(
