@@ -157,7 +157,7 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
                 return (
                   <button
                     key={k}
-                    onClick={() => setKind(k)}
+                    onClick={() => { setKind(k); if (k !== "quest") setRecurrence("none"); }}
                     className={`rounded-lg border px-2 py-1.5 text-left transition active:scale-95 ${on ? "border-gold bg-gold/14" : "border-white/10 bg-void/40 hover:border-white/25"}`}
                     title={def.hint}
                   >
@@ -214,13 +214,13 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
 
           <label className="block">
             <span className="mb-1 block font-pixel text-[10px] uppercase tracking-[0.14em] text-parchment-dim">Recurrence</span>
-            <select className="field" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+            <select className="field" value={recurrence} disabled={kind !== "quest"} onChange={(e) => setRecurrence(e.target.value)}>
               <option value="none">One-time quest</option>
               <option value="daily">Every day</option>
               <option value="weekly">Every week</option>
               <option value="monthly">Every month</option>
             </select>
-            <span className="mt-1 block text-[10px] text-parchment-dim/70">A fresh copy appears in your backlog when you complete this quest. Missed dates never create penalties.</span>
+            <span className="mt-1 block text-[10px] text-parchment-dim/70">Scheduled copies are for one-off Quest type missions. Use Daily Rite for a standing daily routine. Missed dates never create penalties.</span>
           </label>
 
           <label className="block">
