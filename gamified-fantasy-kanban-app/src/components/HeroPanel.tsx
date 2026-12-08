@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGame } from "@/lib/store";
 import { activeBuffs, levelProgress, timeOfDay, SHOP } from "@/lib/game";
 import { Bar, FloatLayer } from "./Fx";
@@ -73,7 +73,7 @@ export function HeroPanel({ compact = false }: { compact?: boolean }) {
     void act("pet");
   };
 
-  const buffs = useMemo(() => (hero ? activeBuffs(hero.buffs) : []), [hero, now]);
+  const buffs = activeBuffs(hero.buffs);
   if (!state || !hero) return null;
 
   const { need, pct } = levelProgress(hero.level, hero.xp);
