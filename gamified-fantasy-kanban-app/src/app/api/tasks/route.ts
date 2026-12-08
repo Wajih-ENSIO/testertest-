@@ -30,6 +30,10 @@ export async function POST(req: Request) {
       : "medium",
     kind: (["quest", "daily", "habit"] as TaskKind[]).includes(body.kind) ? body.kind : "quest",
     tags: Array.isArray(body.tags) ? body.tags.map((t: unknown) => String(t)).slice(0, 6) : [],
+    priority: (["low", "normal", "high", "urgent"] as const).includes(body.priority) ? body.priority : "normal",
+    estimateMinutes: Number.isInteger(body.estimateMinutes) && body.estimateMinutes > 0 ? Math.min(body.estimateMinutes, 1440) : null,
+    attribute: (["str", "dex", "con", "int", "wis", "cha"] as const).includes(body.attribute) ? body.attribute : null,
+    subtasks: Array.isArray(body.subtasks) ? body.subtasks.slice(0, 30).map((s: unknown) => ({ id: crypto.randomUUID().slice(0, 12), title: String((s as { title?: unknown })?.title ?? "").trim().slice(0, 120), done: false })).filter((s: { title: string }) => s.title) : [],
     due: body.due ? String(body.due).slice(0, 10) : null,
     position,
   });
