@@ -20,6 +20,7 @@ export async function POST(req: Request) {
   const position = existing.length ? Math.max(...existing.map((t) => t.position)) + 1 : 0;
 
   const id = uid();
+  const recurrence = (["none", "daily", "weekly", "monthly"] as const).includes(body.recurrence) ? body.recurrence : "none";
   await db.insert(tasks).values({
     id,
     columnId: target.id,
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
     priority: (["low", "normal", "high", "urgent"] as const).includes(body.priority) ? body.priority : "normal",
     estimateMinutes: Number.isInteger(body.estimateMinutes) && body.estimateMinutes > 0 ? Math.min(body.estimateMinutes, 1440) : null,
     attribute: (["str", "dex", "con", "int", "wis", "cha"] as const).includes(body.attribute) ? body.attribute : null,
+    recurrence,
+    seriesId: recurrence === "none" ? null : id,
     subtasks: Array.isArray(body.subtasks) ? body.subtasks.slice(0, 30).map((s: unknown) => ({ id: crypto.randomUUID().slice(0, 12), title: String((s as { title?: unknown })?.title ?? "").trim().slice(0, 120), done: false })).filter((s: { title: string }) => s.title) : [],
     due: body.due ? String(body.due).slice(0, 10) : null,
     position,
