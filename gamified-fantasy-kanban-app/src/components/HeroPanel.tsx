@@ -73,8 +73,8 @@ export function HeroPanel({ compact = false }: { compact?: boolean }) {
     void act("pet");
   };
 
-  const buffs = activeBuffs(hero.buffs);
   if (!state || !hero) return null;
+  const buffs = activeBuffs(hero.buffs);
 
   const { need, pct } = levelProgress(hero.level, hero.xp);
   const spriteState = hero.hp <= 0 ? "fallen" : sprite;
