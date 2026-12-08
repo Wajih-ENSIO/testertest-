@@ -515,6 +515,9 @@ export function TaskCard({
         {task.attribute && (
           <span className="chip text-arcane/80">{task.attribute.toUpperCase()}</span>
         )}
+        {task.recurrence && task.recurrence !== "none" && (
+          <span className="chip text-verdant/80">↻ {task.recurrence}</span>
+        )}
         <span className="flex items-center gap-[2px]" title={`${d.label} difficulty`}>
           {Array.from({ length: 5 }).map((_, i) => (
             <span
