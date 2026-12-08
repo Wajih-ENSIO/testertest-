@@ -520,7 +520,7 @@ export type CampAction =
 
 export async function runAction(
   action: CampAction,
-  payload: { itemId?: string; stat?: "str" | "int" | "con" | "dex"; name?: string } = {},
+  payload: { itemId?: string; stat?: "str" | "int" | "con" | "dex" | "wis" | "cha"; name?: string } = {},
 ): Promise<{ fx?: Fx; npcLine?: string }> {
   const [hero] = await db.select().from(heroes).where(eq(heroes.id, HERO_ID));
   const item = payload.itemId ? SHOP.find((s) => s.id === payload.itemId) : undefined;
