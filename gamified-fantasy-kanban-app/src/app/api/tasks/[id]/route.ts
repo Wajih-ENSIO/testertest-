@@ -43,9 +43,16 @@ export async function PATCH(req: Request, { params }: Params) {
   }
   if (Array.isArray(body.subtasks)) patch.subtasks = body.subtasks.slice(0, 30).map((s: unknown) => ({ id: String((s as { id?: unknown })?.id ?? crypto.randomUUID().slice(0, 12)), title: String((s as { title?: unknown })?.title ?? "").trim().slice(0, 120), done: Boolean((s as { done?: unknown })?.done) })).filter((s: { title: string }) => s.title);
   if (body.due !== undefined) patch.due = body.due ? String(body.due).slice(0, 10) : null;
+  if (typeof body.recurrencePaused === "boolean") patch.recurrencePaused = body.recurrencePaused;
   if (typeof body.position === "number") patch.position = body.position;
   if (typeof body.columnId === "string") patch.columnId = body.columnId;
 
+  if (typeof body.recurrencePaused === "boolean" && task.kind === "quest" && task.recurrence !== "none") {
+    const seriesId = task.seriesId ?? task.id;
+    await db.update(tasks).set({ recurrencePaused: body.recurrencePaused }).where(eq(tasks.seriesId, seriesId));
+    if (!task.seriesId) await db.update(tasks).set({ recurrencePaused: body.recurrencePaused }).where(eq(tasks.id, id));
+    delete patch.recurrencePaused;
+  }
   if (Object.keys(patch).length) await db.update(tasks).set(patch).where(eq(tasks.id, id));
   const state = await loadState();
   return NextResponse.json({ state, fx: { message: "Quest updated" } });
