@@ -25,6 +25,8 @@ export const heroes = pgTable("heroes", {
   int: integer("int").notNull().default(5),
   con: integer("con").notNull().default(5),
   dex: integer("dex").notNull().default(5),
+  wis: integer("wis").notNull().default(5),
+  cha: integer("cha").notNull().default(5),
   statPoints: integer("stat_points").notNull().default(0),
   streak: integer("streak").notNull().default(0),
   bestStreak: integer("best_streak").notNull().default(0),
