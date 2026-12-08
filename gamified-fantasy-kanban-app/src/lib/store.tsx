@@ -201,16 +201,19 @@ export function GameProvider({ initial, children }: { initial: GameState | null;
   );
 
   const refresh = useCallback(async () => {
-    // Bootstrap is an explicit POST; the state endpoint itself remains read-only.
-    await call<{ ok: boolean }>("/api/bootstrap", { method: "POST", body: "{}" });
-    const res = await call<{ state: GameState }>("/api/state");
-    setState(res.state);
-    setReady(true);
+    try {
+      // Bootstrap is an explicit POST; the state endpoint itself remains read-only.
+      await call<{ ok: boolean }>("/api/bootstrap", { method: "POST", body: "{}" });
+      const res = await call<{ state: GameState }>("/api/state");
+      setState(res.state);
+    } finally {
+      setReady(true);
+    }
   }, []);
 
   useEffect(() => {
     if (initial) return;
-    refresh().catch(() => setReady(true));
+    void refresh();
   }, [initial, refresh]);
 
   const guard = useCallback(
