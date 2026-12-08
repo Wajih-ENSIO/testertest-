@@ -15,6 +15,13 @@
       "when": 1796685880000,
       "tag": "0001_rename_codex_characters",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796740709601,
+      "tag": "0002_six_hero_attributes",
+      "breakpoints": true
     }
   ]
 }
