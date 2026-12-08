@@ -49,8 +49,8 @@ export async function PATCH(req: Request, { params }: Params) {
 
   if (typeof body.recurrencePaused === "boolean" && task.kind === "quest" && task.recurrence !== "none") {
     const seriesId = task.seriesId ?? task.id;
-    await db.update(tasks).set({ recurrencePaused: body.recurrencePaused }).where(eq(tasks.seriesId, seriesId));
-    if (!task.seriesId) await db.update(tasks).set({ recurrencePaused: body.recurrencePaused }).where(eq(tasks.id, id));
+    if (task.seriesId) await db.update(tasks).set({ recurrencePaused: body.recurrencePaused }).where(eq(tasks.seriesId, seriesId));
+    else await db.update(tasks).set({ recurrencePaused: body.recurrencePaused }).where(eq(tasks.id, id));
     delete patch.recurrencePaused;
   }
   if (Object.keys(patch).length) await db.update(tasks).set(patch).where(eq(tasks.id, id));
