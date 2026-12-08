@@ -195,6 +195,7 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
 
   return (
     <>
+      {viewMode === "board" && (<>
       {/* -------- board toolbar -------- */}
       <div className="panel mb-2.5 flex flex-wrap items-center gap-1.5 px-2.5 py-2">
         <div className="relative min-w-[140px] flex-1">
@@ -265,11 +266,13 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
         {(kindFilter !== "all" || priorityFilter !== "all" || attributeFilter !== "all" || sortMode !== "manual" || recurringOnly) && <button className="btn btn-ghost !py-1.5 !text-[11px]" onClick={() => {setKindFilter("all");setPriorityFilter("all");setAttributeFilter("all");setSortMode("manual");setRecurringOnly(false);}}>Reset filters</button>}
       </div>
 
+      </>)}
+
       <div className="panel mb-2.5 flex items-center justify-between gap-2 p-2">
         <div><p className="font-pixel text-[10px] uppercase tracking-[0.12em] text-parchment-dim">Quest workspace</p><p className="text-xs text-parchment-dim">Plan the board or maintain your recurring commitments.</p></div>
         <div className="flex shrink-0 gap-1">
-          <button className="btn btn-gold !py-1.5 !text-[11px]" onClick={() => setViewMode("board")}>Board</button>
-          <button className="btn btn-ghost !py-1.5 !text-[11px]" onClick={() => setViewMode("recurring")}>↻ Manage routines</button>
+          <button className={"btn !py-1.5 !text-[11px] " + (viewMode === "board" ? "btn-gold" : "btn-ghost")} onClick={() => setViewMode("board")}>Board</button>
+          <button className={"btn !py-1.5 !text-[11px] " + (viewMode === "recurring" ? "btn-gold" : "btn-ghost")} onClick={() => setViewMode("recurring")}>↻ Manage routines</button>
         </div>
       </div>
 
@@ -328,7 +331,7 @@ function RecurringManager({ tasks, columns, onEdit, busy }: {
           <h3 className="title-carve text-xl">Recurring routines</h3>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-parchment-dim">Manage the next occurrence of each scheduled quest. Pausing a series prevents future copies from being created; it never removes rewards already earned.</p>
         </div>
-        <span className="chip text-verdant">{routines.length} active schedules</span>
+        <span className="chip text-verdant">{routines.length} schedules</span>
       </div>
       {routines.length ? (
         <div className="mt-4 grid gap-2 md:grid-cols-2">
