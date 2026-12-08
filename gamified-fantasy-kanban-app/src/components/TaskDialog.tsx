@@ -58,7 +58,7 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
       recurrence,
       subtasks: subtasksText.split("\n").map((title) => title.trim()).filter(Boolean).slice(0, 30).map((title) => {
         const previous = editing?.subtasks?.find((s) => s.title === title);
-        return { title, done: previous?.done ?? false };
+        return { id: previous?.id ?? crypto.randomUUID().slice(0, 12), title, done: previous?.done ?? false };
       }),
       columnId,
     };
