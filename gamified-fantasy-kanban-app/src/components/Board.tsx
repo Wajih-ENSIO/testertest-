@@ -33,8 +33,8 @@ export function Board({ onEdit }: { onEdit: (task: Task | null, columnId?: strin
   const [tag, setTag] = useState<string | null>(null);
   const [overdueOnly, setOverdueOnly] = useState(false);
 
-  const columns = state?.columns ?? [];
-  const tasks = state?.tasks ?? [];
+  const columns = useMemo(() => state?.columns ?? [], [state?.columns]);
+  const tasks = useMemo(() => state?.tasks ?? [], [state?.tasks]);
   const today = dayKey();
   const filtering = Boolean(query.trim() || tag || overdueOnly);
 
