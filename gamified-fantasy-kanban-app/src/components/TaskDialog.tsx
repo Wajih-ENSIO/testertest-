@@ -27,6 +27,7 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
   const [priority, setPriority] = useState(() => editing?.priority ?? "normal");
   const [estimateMinutes, setEstimateMinutes] = useState(() => editing?.estimateMinutes ? String(editing.estimateMinutes) : "");
   const [attribute, setAttribute] = useState(() => editing?.attribute ?? "");
+  const [recurrence, setRecurrence] = useState(() => editing?.recurrence ?? "none");
   const [subtasksText, setSubtasksText] = useState(() => (editing?.subtasks ?? []).map((s) => s.title).join("\n"));
   const [columnId, setColumnId] = useState(() => editing?.columnId ?? target.columnId ?? state?.columns[0]?.id ?? "");
   const [confirmDel, setConfirmDel] = useState(false);
@@ -54,6 +55,7 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
       priority,
       estimateMinutes: estimateMinutes ? Number(estimateMinutes) : null,
       attribute: attribute || null,
+      recurrence,
       subtasks: subtasksText.split("\n").map((title) => title.trim()).filter(Boolean).slice(0, 30).map((title) => {
         const previous = editing?.subtasks?.find((s) => s.title === title);
         return { title, done: previous?.done ?? false };
@@ -208,6 +210,17 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
               <option value="wis">WIS · Wisdom — awareness and habits</option>
               <option value="cha">CHA · Charisma — social courage</option>
             </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block font-pixel text-[10px] uppercase tracking-[0.14em] text-parchment-dim">Recurrence</span>
+            <select className="field" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+              <option value="none">One-time quest</option>
+              <option value="daily">Every day</option>
+              <option value="weekly">Every week</option>
+              <option value="monthly">Every month</option>
+            </select>
+            <span className="mt-1 block text-[10px] text-parchment-dim/70">A fresh copy appears in your backlog when you complete this quest. Missed dates never create penalties.</span>
           </label>
 
           <label className="block">
