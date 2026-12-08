@@ -29,12 +29,15 @@ export async function PATCH(req: Request, { params }: Params) {
   if (typeof body.title === "string" && body.title.trim()) patch.title = body.title.trim().slice(0, 140);
   if (typeof body.notes === "string") patch.notes = body.notes.slice(0, 1200);
   if (typeof body.difficulty === "string") patch.difficulty = body.difficulty;
-  if (typeof body.kind === "string") patch.kind = body.kind;
+  if (["quest", "daily", "habit"].includes(body.kind)) {
+    patch.kind = body.kind;
+    if (body.kind !== "quest") { patch.recurrence = "none"; patch.seriesId = null; }
+  }
   if (Array.isArray(body.tags)) patch.tags = body.tags.map((t: unknown) => String(t)).slice(0, 6);
   if (["low", "normal", "high", "urgent"].includes(body.priority)) patch.priority = body.priority;
   if (body.estimateMinutes === null || (Number.isInteger(body.estimateMinutes) && body.estimateMinutes > 0)) patch.estimateMinutes = body.estimateMinutes === null ? null : Math.min(body.estimateMinutes, 1440);
   if (body.attribute === null || ["str", "dex", "con", "int", "wis", "cha"].includes(body.attribute)) patch.attribute = body.attribute;
-  if (["none", "daily", "weekly", "monthly"].includes(body.recurrence)) {
+  if (task.kind === "quest" && body.kind !== "daily" && body.kind !== "habit" && ["none", "daily", "weekly", "monthly"].includes(body.recurrence)) {
     patch.recurrence = body.recurrence;
     patch.seriesId = body.recurrence === "none" ? null : task.seriesId ?? task.id;
   }
