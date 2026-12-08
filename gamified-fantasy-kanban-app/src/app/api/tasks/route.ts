@@ -20,7 +20,8 @@ export async function POST(req: Request) {
   const position = existing.length ? Math.max(...existing.map((t) => t.position)) + 1 : 0;
 
   const id = uid();
-  const recurrence = (["none", "daily", "weekly", "monthly"] as const).includes(body.recurrence) ? body.recurrence : "none";
+  const kind = (["quest", "daily", "habit"] as TaskKind[]).includes(body.kind) ? body.kind : "quest";
+  const recurrence = kind === "quest" && (["none", "daily", "weekly", "monthly"] as const).includes(body.recurrence) ? body.recurrence : "none";
   await db.insert(tasks).values({
     id,
     columnId: target.id,
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
     difficulty: (["trivial", "easy", "medium", "hard", "epic"] as Difficulty[]).includes(body.difficulty)
       ? body.difficulty
       : "medium",
-    kind: (["quest", "daily", "habit"] as TaskKind[]).includes(body.kind) ? body.kind : "quest",
+    kind,
     tags: Array.isArray(body.tags) ? body.tags.map((t: unknown) => String(t)).slice(0, 6) : [],
     priority: (["low", "normal", "high", "urgent"] as const).includes(body.priority) ? body.priority : "normal",
     estimateMinutes: Number.isInteger(body.estimateMinutes) && body.estimateMinutes > 0 ? Math.min(body.estimateMinutes, 1440) : null,
