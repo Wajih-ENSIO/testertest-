@@ -24,6 +24,10 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
   const [kind, setKind] = useState<TaskKind>(() => (editing?.kind as TaskKind) ?? "quest");
   const [tags, setTags] = useState(() => (editing?.tags ?? []).join(", "));
   const [due, setDue] = useState(() => editing?.due ?? "");
+  const [priority, setPriority] = useState(() => editing?.priority ?? "normal");
+  const [estimateMinutes, setEstimateMinutes] = useState(() => editing?.estimateMinutes ? String(editing.estimateMinutes) : "");
+  const [attribute, setAttribute] = useState(() => editing?.attribute ?? "");
+  const [subtasksText, setSubtasksText] = useState(() => (editing?.subtasks ?? []).map((s) => s.title).join("\\n"));
   const [columnId, setColumnId] = useState(() => editing?.columnId ?? target.columnId ?? state?.columns[0]?.id ?? "");
   const [confirmDel, setConfirmDel] = useState(false);
 
@@ -47,6 +51,13 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
       kind,
       tags: tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 5),
       due: due || null,
+      priority,
+      estimateMinutes: estimateMinutes ? Number(estimateMinutes) : null,
+      attribute: attribute || null,
+      subtasks: subtasksText.split("\\n").map((title) => title.trim()).filter(Boolean).slice(0, 30).map((title) => {
+        const previous = editing?.subtasks?.find((s) => s.title === title);
+        return { title, done: previous?.done ?? false };
+      }),
       columnId,
     };
     if (editing) await updateTask(editing.id, payload);
@@ -157,6 +168,53 @@ function TaskDialogForm({ target, onClose }: { target: Exclude<DialogTarget, nul
               })}
             </div>
           </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="block">
+              <span className="mb-1 block font-pixel text-[10px] uppercase tracking-[0.14em] text-parchment-dim">Priority</span>
+              <select className="field" value={priority} onChange={(e) => setPriority(e.target.value)}>
+                <option value="low">Low · when there's room</option>
+                <option value="normal">Normal</option>
+                <option value="high">High · important</option>
+                <option value="urgent">Urgent · next up</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-pixel text-[10px] uppercase tracking-[0.14em] text-parchment-dim">Time estimate</span>
+              <select className="field" value={estimateMinutes} onChange={(e) => setEstimateMinutes(e.target.value)}>
+                <option value="">Not estimated</option>
+                <option value="5">5 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="25">25 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="45">45 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="90">1.5 hours</option>
+                <option value="120">2 hours</option>
+                <option value="240">Half day</option>
+                <option value="480">Full day</option>
+              </select>
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="mb-1 block font-pixel text-[10px] uppercase tracking-[0.14em] text-parchment-dim">Governing attribute</span>
+            <select className="field" value={attribute} onChange={(e) => setAttribute(e.target.value)}>
+              <option value="">No attribute</option>
+              <option value="str">STR · Strength — physical effort</option>
+              <option value="dex">DEX · Dexterity — speed and precision</option>
+              <option value="con">CON · Constitution — endurance</option>
+              <option value="int">INT · Intelligence — learning and analysis</option>
+              <option value="wis">WIS · Wisdom — awareness and habits</option>
+              <option value="cha">CHA · Charisma — social courage</option>
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block font-pixel text-[10px] uppercase tracking-[0.14em] text-parchment-dim">Quest steps / subtasks</span>
+            <textarea className="field min-h-[84px] resize-y" value={subtasksText} onChange={(e) => setSubtasksText(e.target.value)} placeholder={"One step per line\\nGather what you need\\nDo the main task\\nReview the result"} />
+            <span className="mt-1 block text-[10px] text-parchment-dim/70">Up to 30 steps. You can tick them off on the quest card.</span>
+          </label>
 
           <div className="grid grid-cols-2 gap-2.5">
             <label className="block">
