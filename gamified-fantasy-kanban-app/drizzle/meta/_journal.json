@@ -29,6 +29,13 @@
       "when": 1796745000000,
       "tag": "0003_quest_depth",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796745300000,
+      "tag": "0004_recurring_quests",
+      "breakpoints": true
     }
   ]
 }
