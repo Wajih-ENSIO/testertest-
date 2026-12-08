@@ -17,10 +17,10 @@ function useNow(intervalMs = 1000) {
 }
 
 const SKY: Record<string, { bg: string; star: boolean; orb: string; orbGlow: string; label: string; icon: IconName }> = {
-  dawn: { bg: "linear-gradient(180deg,#2a2050 0%,#5d3a63 45%,#c46a52 88%,#e79a5c 100%)", star: false, orb: "#ffd9a0", orbGlow: "#ff9d5c", label: "Dawn", icon: "star" },
-  day: { bg: "linear-gradient(180deg,#2f4d86 0%,#4a72b0 52%,#8fb0d8 100%)", star: false, orb: "#fff4cf", orbGlow: "#ffd166", label: "Daylight", icon: "star" },
-  dusk: { bg: "linear-gradient(180deg,#1d1838 0%,#4c2b52 48%,#a4483f 88%,#d97a3c 100%)", star: true, orb: "#ffb37a", orbGlow: "#f2603c", label: "Dusk", icon: "moon" },
-  night: { bg: "linear-gradient(180deg,#05040f 0%,#0d0a24 55%,#1a1338 100%)", star: true, orb: "#e8eefc", orbGlow: "#9db4e8", label: "Night", icon: "moon" },
+  dawn: { bg: "linear-gradient(180deg,#d9e8f3 0%,#f0d8c1 58%,#f4c18b 100%)", star: false, orb: "#fff2c8", orbGlow: "#f3c16c", label: "Dawn", icon: "star" },
+  day: { bg: "linear-gradient(180deg,#b9d8e9 0%,#d4e8e4 54%,#e8e5c7 100%)", star: false, orb: "#fff7d9", orbGlow: "#f1d17c", label: "Daylight", icon: "star" },
+  dusk: { bg: "linear-gradient(180deg,#b9c9df 0%,#d7c4d5 52%,#e7b28f 100%)", star: false, orb: "#ffe1aa", orbGlow: "#e7a66e", label: "Dusk", icon: "moon" },
+  night: { bg: "linear-gradient(180deg,#617d91 0%,#8496a0 55%,#b4a9a0 100%)", star: true, orb: "#f4edcf", orbGlow: "#d7d0a9", label: "Evening", icon: "moon" },
 };
 
 export function HeroPanel({ compact = false }: { compact?: boolean }) {
@@ -105,29 +105,29 @@ export function HeroPanel({ compact = false }: { compact?: boolean }) {
         />
         {/* far mountains */}
         <svg viewBox="0 0 200 60" className="absolute bottom-[46px] left-0 w-full opacity-70" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 60 L18 30 L32 44 L52 16 L70 42 L88 26 L108 48 L128 22 L150 46 L170 30 L188 44 L200 34 L200 60Z" fill="#1a1436" />
+          <path d="M0 60 L18 30 L32 44 L52 16 L70 42 L88 26 L108 48 L128 22 L150 46 L170 30 L188 44 L200 34 L200 60Z" fill="#78927d" />
         </svg>
         <svg viewBox="0 0 200 60" className="absolute bottom-[38px] left-0 w-full" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 60 L24 40 L46 52 L74 30 L100 50 L126 36 L152 52 L178 40 L200 52 L200 60Z" fill="#120e28" />
+          <path d="M0 60 L24 40 L46 52 L74 30 L100 50 L126 36 L152 52 L178 40 L200 52 L200 60Z" fill="#536f5d" />
           {/* keep + banner */}
-          <g fill="#241a44">
+          <g fill="#536b59">
             <rect x="150" y="24" width="20" height="28" />
             <rect x="146" y="20" width="28" height="5" />
             <rect x="158" y="12" width="3" height="9" />
           </g>
-          <path className="sway" d="M161 13 L174 16 L161 20Z" fill="#a8324a" />
+          <path className="sway" d="M161 13 L174 16 L161 20Z" fill="#dfaa8e" />
         </svg>
         {/* ground */}
-        <div className="absolute bottom-0 left-0 h-[42px] w-full" style={{ background: "linear-gradient(180deg,#1b1436 0%,#120d26 60%,#0a0718 100%)" }}>
-          <div className="absolute inset-x-0 top-0 h-[2px] bg-[#3a2c66]" />
-          <div className="absolute inset-0 opacity-45" style={{ backgroundImage: "radial-gradient(rgba(140,110,220,0.5) 1px, transparent 1px)", backgroundSize: "14px 9px" }} />
+        <div className="absolute bottom-0 left-0 h-[42px] w-full" style={{ background: "linear-gradient(180deg,#6f8d70 0%,#536f5d 60%,#405a4b 100%)" }}>
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-[#a9bd91]" />
+          <div className="absolute inset-0 opacity-45" style={{ backgroundImage: "radial-gradient(rgba(211,226,178,0.45) 1px, transparent 1px)", backgroundSize: "14px 9px" }} />
         </div>
 
         {/* tent */}
         <svg viewBox="0 0 40 30" className="absolute bottom-[30px] left-3 w-[74px] opacity-95" aria-hidden>
-          <path d="M20 3 L36 27 L4 27Z" fill="#7c2136" />
+          <path d="M20 3 L36 27 L4 27Z" fill="#c98c76" />
           <path d="M20 3 L28 27 L12 27Z" fill="#a8324a" />
-          <path d="M20 8 L24 27 L16 27Z" fill="#2a1020" />
+          <path d="M20 8 L24 27 L16 27Z" fill="#a66f60" />
           <path d="M20 3 L20 0" stroke="#f2c14e" strokeWidth="1.2" />
           <path d="M20 0 L27 2 L20 4Z" fill="#f2c14e" />
         </svg>
@@ -224,8 +224,8 @@ export function HeroPanel({ compact = false }: { compact?: boolean }) {
         </div>
 
         {/* attributes */}
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
-          {(["str", "int", "con", "dex"] as const).map((s) => (
+        <div className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+          {(["str", "dex", "con", "int", "wis", "cha"] as const).map((s) => (
             <button
               key={s}
               disabled={hero.statPoints <= 0 || busy}
