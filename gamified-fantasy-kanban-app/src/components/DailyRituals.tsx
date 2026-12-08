@@ -33,6 +33,7 @@ export function DailyRituals() {
   const doneId = state?.columns.find((column) => column.kind === "done")?.id;
   const activeId = state?.columns.find((column) => column.kind === "active")?.id ?? state?.columns[0]?.id;
   const today = dayKey();
+  const weeklyReviewExists = (state?.tasks ?? []).some((task) => task.title === "Review the week" && task.recurrence === "weekly" && task.columnId !== doneId);
   const openTitles = useMemo(() => new Set(
     (state?.tasks ?? [])
       .filter((task) => task.kind === "daily" && task.columnId !== doneId)
@@ -105,6 +106,19 @@ export function DailyRituals() {
             </article>
           );
         })}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/25 bg-gold/5 p-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-parchment">Review the week</p>
+          <p className="mt-0.5 text-[11px] text-parchment-dim">A 20-minute weekly quest to notice what worked, clear stale tasks and choose next week's priorities.</p>
+        </div>
+        <button
+          className="btn btn-ghost !py-1.5 !text-[11px]"
+          disabled={busy || weeklyReviewExists}
+          onClick={() => void createTask({ title: "Review the week", notes: "What moved forward? What got stuck? What can be simplified? Choose three priorities for the coming week.", kind: "quest", recurrence: "weekly", difficulty: "medium", priority: "normal", estimateMinutes: 20, attribute: "wis", tags: ["planning", "reflection"], columnId: activeId })}
+        >
+          {weeklyReviewExists ? "Already scheduled" : "Add weekly quest"}
+        </button>
       </div>
       <p className="mt-3 text-[10px] text-parchment-dim">Suggested starter rhythm: morning compass · one movement break · evening ledger. Start with three anchors, then add more only if they genuinely help.</p>
     </section>
