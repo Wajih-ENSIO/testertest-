@@ -461,6 +461,7 @@ export function TaskCard({
   dragging?: boolean;
   overlay?: boolean;
 }) {
+  const { updateTask } = useGame();
   const d = DIFFICULTIES[task.difficulty as Difficulty];
   const done = column.kind === "done";
   const today = dayKey();
@@ -501,6 +502,19 @@ export function TaskCard({
       )}
 
       <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-7">
+        {task.priority && task.priority !== "normal" && (
+          <span className={`chip ${task.priority === "urgent" ? "text-blood" : task.priority === "high" ? "text-ember" : "text-parchment-dim"}`}>
+            {task.priority === "urgent" ? "‼ Urgent" : task.priority === "high" ? "↑ High" : "↓ Low"}
+          </span>
+        )}
+        {task.estimateMinutes && (
+          <span className="chip flex items-center gap-0.5 text-parchment-dim">
+            <Icon name="clock" size={9} /> {task.estimateMinutes >= 60 ? `${task.estimateMinutes / 60}h` : `${task.estimateMinutes}m`}
+          </span>
+        )}
+        {task.attribute && (
+          <span className="chip text-arcane/80">{task.attribute.toUpperCase()}</span>
+        )}
         <span className="flex items-center gap-[2px]" title={`${d.label} difficulty`}>
           {Array.from({ length: 5 }).map((_, i) => (
             <span
@@ -538,6 +552,32 @@ export function TaskCard({
           <span className="chip text-verdant/70">{relTime(task.completedAt)}</span>
         )}
       </div>
+
+      {!overlay && task.subtasks?.length > 0 && (
+        <div className="mt-2 space-y-1.5 pl-7">
+          <div className="flex items-center justify-between text-[10px] text-parchment-dim">
+            <span>Quest steps</span>
+            <span className="tabular-nums">{task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}</span>
+          </div>
+          <div className="h-1 overflow-hidden rounded-full bg-night-2">
+            <div className="h-full rounded-full bg-verdant transition-all" style={{ width: `${(task.subtasks.filter((s) => s.done).length / task.subtasks.length) * 100}%` }} />
+          </div>
+          <div className="space-y-1">
+            {task.subtasks.map((step) => (
+              <label key={step.id} className="flex cursor-pointer items-start gap-1.5 text-[11px] leading-snug text-parchment-dim">
+                <input
+                  type="checkbox"
+                  checked={step.done}
+                  disabled={busy}
+                  onChange={() => void updateTask(task.id, { subtasks: task.subtasks.map((s) => s.id === step.id ? { ...s, done: !s.done } : s) })}
+                  className="mt-0.5 accent-verdant"
+                />
+                <span className={step.done ? "line-through opacity-60" : ""}>{step.title}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!overlay && (
         <div className="mt-2 flex items-center gap-1 pl-7 opacity-100">
