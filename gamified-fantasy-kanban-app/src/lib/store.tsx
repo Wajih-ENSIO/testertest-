@@ -157,7 +157,7 @@ export function GameProvider({ initial, children }: { initial: GameState | null;
   const closeLevelUp = useCallback(() => setLevelUp(null), []);
 
   const applyFx = useCallback(
-    (fx?: Fx, npcLine?: string) => {
+    (fx?: Fx, npcLine?: string, heroLevel?: number) => {
       if (!fx) {
         if (npcLine) speak(npcLine);
         return;
@@ -185,7 +185,7 @@ export function GameProvider({ initial, children }: { initial: GameState | null;
           tone: fx.crit ? "gold" : (fx.hp ?? 0) < 0 || (fx.gold ?? 0) < 0 ? "bad" : fx.xp ? "good" : "arcane",
         });
       }
-      if (fx.levelUps) setLevelUp({ id: nextId(), level: (fx.levelUps ?? 0) });
+      if (fx.levelUps) setLevelUp({ id: nextId(), level: heroLevel ?? (fx.levelUps ?? 0) });
       if (npcLine) speak(npcLine);
       else if (fx.npcLine) speak(fx.npcLine);
     },
@@ -195,7 +195,7 @@ export function GameProvider({ initial, children }: { initial: GameState | null;
   const absorb = useCallback(
     (res: { state: GameState; fx?: Fx; npcLine?: string }) => {
       setState(res.state);
-      applyFx(res.fx, res.npcLine);
+      applyFx(res.fx, res.npcLine, res.state.hero.level);
     },
     [applyFx],
   );
@@ -212,12 +212,6 @@ export function GameProvider({ initial, children }: { initial: GameState | null;
     if (initial) return;
     refresh().catch(() => setReady(true));
   }, [initial, refresh]);
-
-  // Level-up overlay needs the real level number.
-  useEffect(() => {
-    if (levelUp && state) setLevelUp({ id: levelUp.id, level: state.hero.level });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state?.hero.level]);
 
   const guard = useCallback(
     async (fn: () => Promise<void>) => {
